@@ -6,6 +6,16 @@ Korapay (naira).
 
 Package: `com.techfamz.vesmo` · minimum Android 7.0 (API 24).
 
+This repo is only the app. The backend it talks to, the admin panel, the
+landing site, the brand files and the overall design live in the `vesmo`
+repo (next to this one: `../vesmo`). The app shares no code with it; it only
+calls the backend's customer API (`/v1`).
+
+App docs: [`docs/`](docs/) (decisions, plans, design). The product-wide
+design is `vesmo/docs/superpowers/specs/2026-12-08-vesmo-design.md`; plans
+written before the split still say `app/...` for paths that are now at the
+root of this repo.
+
 ## Run it
 
 ```sh
@@ -53,7 +63,7 @@ with floating art never "settle" with motion on: wait a fixed time instead of
 
 ## Local backend for a full run
 
-From `backend/` (see its README): `vesmo migrate`, `vesmo settings set
+From the `vesmo` repo's `backend/` (see its README): `vesmo migrate`, `vesmo settings set
 --fx-ngn 1500 --credit-value-ngn 5.50`, add a pack, then `vesmo serve`. With
 no SMTP configured, email verification codes are printed in the backend log.
 `vesmo credits grant --email you@example.com --credits 1000 --reason test`
