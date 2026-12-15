@@ -19,6 +19,7 @@ import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/toast.dart';
+import 'checkout_sheet.dart';
 
 const _kindWords = {
   'topup': 'vCredits bought',
@@ -112,8 +113,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       ref.read(pendingPaymentProvider.notifier).set(pay);
       if (mounted) setState(() => _stillPending = false);
       final url = pay.checkoutUrl;
-      final opened = url != null && await ref.read(launcherProvider)(Uri.parse(url));
-      if (!opened) toast("Couldn't open the Korapay payment page. Try again.", kind: ToastKind.error);
+      if (url == null || !mounted) {
+        if (url == null) toast("Couldn't open the Korapay payment page. Try again.", kind: ToastKind.error);
+        return;
+      }
+      // Korapay's page opens in a sheet inside the app; once it's done (or
+      // closed), ask the server straight away how the payment went.
+      await ref.read(checkoutProvider)(context, Uri.parse(url));
+      if (mounted) await _check();
     } on ApiException catch (e) {
       if (e.code == 'email_unverified') {
         if (mounted) await _askToVerify();

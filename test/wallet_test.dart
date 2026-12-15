@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/screens/checkout_sheet.dart';
 import 'package:vesmo/ui/art/coin_flow.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
 
@@ -20,10 +21,18 @@ Payment pay(String status, {int? granted}) => Payment(
       checkoutUrl: 'https://checkout.korapay.com/VSM1', createdAt: t0,
     );
 
+/// Records where payment pages open: in the app's checkout sheet, or outside.
 class Opened {
-  final urls = <Uri>[];
-  Future<bool> call(Uri u) async {
+  final urls = <Uri>[]; // the in-app checkout
+  final outside = <Uri>[]; // the phone's browser or another app
+  CheckoutEnd end = CheckoutEnd.returned;
+  Future<CheckoutEnd> checkout(BuildContext _, Uri u) async {
     urls.add(u);
+    return end;
+  }
+
+  Future<bool> call(Uri u) async {
+    outside.add(u);
     return true;
   }
 }
@@ -38,7 +47,7 @@ Future<(FakeVesmoApi, Opened)> openWallet(WidgetTester tester, {bool verified = 
     ..ledger_ = ledger
     ..started = pay('pending');
   final opened = Opened();
-  final c = testContainer(a, launcher: opened.call);
+  final c = testContainer(a, launcher: opened.call, checkout: opened.checkout);
   await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
   await pumpApp(tester, c, location: '/wallet');
   await tester.pump();
@@ -87,12 +96,22 @@ void main() {
     expect(opened.urls, isEmpty);
   });
 
-  testWidgets('buyOpensCheckout', (tester) async {
+  testWidgets('buying opens the Korapay checkout inside the app', (tester) async {
     final (a, opened) = await openWallet(tester);
     await tester.tap(buyButton('500'));
     await tester.pumpAndSettle();
     expect(a.calls, contains('startKorapay(1)'));
     expect(opened.urls, [Uri.parse('https://checkout.korapay.com/VSM1')]);
+    expect(opened.outside, isEmpty, reason: 'no trip to the browser');
+  });
+
+  testWidgets('finishing the checkout checks the payment at once', (tester) async {
+    final (a, _) = await openWallet(tester);
+    a.checkReplies = [pay('succeeded', granted: 500)];
+    await tester.tap(buyButton('500'));
+    await tester.pumpAndSettle();
+    expect(a.calls, contains('checkPayment(p1)'), reason: 'no need to leave and come back');
+    expect(find.text('Top-up received'), findsOneWidget);
   });
 
   testWidgets('resumeChecksPendingPayment', (tester) async {
