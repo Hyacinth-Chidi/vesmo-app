@@ -1,7 +1,9 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vesmo/state/connection.dart';
 import 'package:vesmo/state/onboarding.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/ui/app.dart';
@@ -39,6 +41,7 @@ ProviderContainer testContainer(FakeVesmoApi api,
         DateTime Function()? clock,
         Future<bool> Function(Uri)? launcher,
         Future<CheckoutEnd> Function(BuildContext, Uri)? checkout,
+        Stream<List<ConnectivityResult>>? connectivity,
         OnboardingStore? onboarding}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
@@ -47,6 +50,8 @@ ProviderContainer testContainer(FakeVesmoApi api,
       if (clock != null) clockProvider.overrideWithValue(clock),
       launcherProvider.overrideWithValue(launcher ?? (_) async => true),
       checkoutProvider.overrideWithValue(checkout ?? (_, _) async => CheckoutEnd.closed),
+      // The phone's network readings; none unless a test sends some.
+      connectivityReadingsProvider.overrideWithValue(connectivity ?? const Stream.empty()),
     ]);
 
 /// Turns on the phone's "Remove animations" for this test, so springs jump,
