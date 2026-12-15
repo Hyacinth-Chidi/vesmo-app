@@ -19,6 +19,7 @@ import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
 import '../widgets/vesmo_logo.dart';
 import '../widgets/vesmo_scroll_view.dart';
+import '../widgets/skeleton.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -184,11 +185,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<Widget> _lists() {
     if (_error != null && _all == null) return [ErrorView(error: _error!, onRetry: _load)];
     if (_query.isNotEmpty) {
-      if (_results == null) return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+      if (_results == null) return const [SkeletonRows(rows: 3)];
       if (_results!.isEmpty) return [Padding(padding: const EdgeInsets.all(20), child: Text('No apps match "$_query".', style: ui(14, color: VesmoColors.muted)))];
       return [_ServiceList(services: _results!, waiting: _waiting)];
     }
-    if (_all == null) return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+    if (_all == null) return const [SkeletonRows(rows: 6)];
     if (_all!.isEmpty) {
       return const [
         Padding(

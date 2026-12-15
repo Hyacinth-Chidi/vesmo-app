@@ -11,6 +11,7 @@ import '../art/empty_art.dart';
 import '../widgets/empty_state.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
+import '../widgets/skeleton.dart';
 
 /// Support topics, in the order customers pick them.
 const supportTopics = {
@@ -144,7 +145,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       if (t == null)
         _error != null
             ? ErrorView(error: _error!, onRetry: _load)
-            : const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+            : const SkeletonRows(rows: 3, leading: false)
       else if (t.isEmpty)
         const Padding(
           padding: EdgeInsets.only(top: 6),

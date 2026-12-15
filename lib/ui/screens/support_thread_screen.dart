@@ -14,6 +14,7 @@ import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/service_avatar.dart';
 import 'help_screen.dart';
+import '../widgets/skeleton.dart';
 
 /// One support conversation: the chat, the number it's about, and a reply bar.
 class SupportThreadScreen extends ConsumerStatefulWidget {
@@ -87,7 +88,7 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t == null ? 'Support' : supportTopics[t.topic] ?? t.topic)),
       body: t == null
-          ? (_error != null ? ErrorView(error: _error!, onRetry: _load) : const Center(child: CircularProgressIndicator()))
+          ? (_error != null ? ErrorView(error: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(16), child: SkeletonRows(rows: 3, leading: false, trailing: false)))
           : Column(children: [
               if (t.order != null) _linked(t.order!),
               Expanded(

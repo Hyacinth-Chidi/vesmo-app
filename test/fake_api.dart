@@ -50,8 +50,13 @@ class FakeVesmoApi implements VesmoApi {
   @override
   bool get signedIn => _signedIn;
 
+  /// Calls held until completed, by method name: lets tests see loading states.
+  final Map<String, Completer<void>> gates = {};
+
   Future<T> _do<T>(String name, T Function() result) async {
     calls.add(name);
+    final gate = gates[name.split('(').first];
+    if (gate != null) await gate.future;
     final q = errors[name.split('(').first];
     if (q != null && q.isNotEmpty) throw q.removeAt(0);
     return result();

@@ -18,6 +18,7 @@ import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/code_digits.dart';
 import '../widgets/sim_card.dart';
+import '../widgets/skeleton.dart';
 
 /// The number screen: watches the order until a code arrives.
 class OrderScreen extends ConsumerStatefulWidget {
@@ -167,7 +168,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
       body: o == null
           ? (_error != null
                 ? ErrorView(error: _error!, onRetry: _refresh)
-                : const Center(child: CircularProgressIndicator()))
+                : const _OrderSkeleton())
           : _body(o),
     );
   }
@@ -351,4 +352,25 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
         Padding(padding: const EdgeInsets.only(bottom: 8), child: t),
     ];
   }
+}
+
+/// The number screen while it loads: the SIM card's shape, then the code.
+class _OrderSkeleton extends StatelessWidget {
+  const _OrderSkeleton();
+  @override
+  Widget build(BuildContext context) => const SingleChildScrollView(
+        // Short screens: scroll rather than overflow.
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: SkeletonGroup(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            AspectRatio(aspectRatio: 1.6, child: SkeletonBlock(height: double.infinity, radius: 22)),
+            SizedBox(height: 26),
+            SkeletonBlock(width: 120, height: 11),
+            SizedBox(height: 12),
+            SkeletonBlock(width: 220, height: 40, radius: 10),
+            SizedBox(height: 22),
+            SkeletonBlock(height: 52, radius: 26),
+          ]),
+        ),
+      );
 }

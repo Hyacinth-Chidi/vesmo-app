@@ -17,6 +17,7 @@ import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
+import '../widgets/skeleton.dart';
 
 const _kindWords = {
   'topup': 'vCredits bought',
@@ -232,7 +233,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           if (_packs == null)
             _error != null
                 ? ErrorView(error: _error!, onRetry: _load)
-                : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+                : const SkeletonRows(rows: 2, leading: false)
           else
             for (final p in _packs!) Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p)),
           const SizedBox(height: 18),

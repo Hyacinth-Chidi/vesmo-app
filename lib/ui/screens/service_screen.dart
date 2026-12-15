@@ -15,6 +15,7 @@ import '../widgets/flag.dart';
 import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
 import 'confirm_sheet.dart';
+import '../widgets/skeleton.dart';
 
 class ServiceScreen extends ConsumerStatefulWidget {
   const ServiceScreen({super.key, required this.slug, this.service});
@@ -114,7 +115,7 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
           if (_error != null && _countries == null)
             ErrorView(error: _error!, onRetry: _load)
           else if (_countries == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+            const SkeletonRows(rows: 6, circleLeading: true)
           else if (_countries!.isEmpty)
             Padding(padding: const EdgeInsets.all(20), child: Text('No countries match.', style: ui(14, color: VesmoColors.muted)))
           else

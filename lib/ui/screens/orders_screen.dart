@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
+import '../widgets/skeleton.dart';
 
 /// Status of an order in plain words.
 String orderStatusText(Order o) => switch (o.status) {
@@ -108,10 +109,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   Widget _signedIn() {
     if (_history == null) {
       return VesmoScrollView(title: 'My numbers', children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 40),
-          child: _error != null ? ErrorView(error: _error!, onRetry: _load) : const Center(child: CircularProgressIndicator()),
-        ),
+        _error != null
+            ? Padding(padding: const EdgeInsets.only(top: 40), child: ErrorView(error: _error!, onRetry: _load))
+            : const Padding(padding: EdgeInsets.only(top: 8), child: SkeletonRows(rows: 4)),
       ]);
     }
     final now = ref.read(clockProvider)();
