@@ -79,6 +79,15 @@ void main() {
     expect(find.text('WhatsApp'), findsWidgets);
   });
 
+  testWidgets('an empty catalogue says so instead of a blank screen', (tester) async {
+    final api = FakeVesmoApi()..services_ = [];
+    await pumpApp(tester, testContainer(api));
+    await tester.pumpAndSettle();
+    expect(find.text('No apps to show yet'), findsOneWidget);
+    expect(find.text('Numbers are on their way. Pull down to check again.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('bottom menu switches tabs', (tester) async {
     final api = FakeVesmoApi()..services_ = catalogue();
     final router = await pumpApp(tester, testContainer(api));

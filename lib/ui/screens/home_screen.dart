@@ -12,6 +12,8 @@ import '../motion/entrance.dart';
 import '../motion/gain_chip.dart';
 import '../motion/rolling_number.dart';
 import '../theme.dart';
+import '../art/empty_art.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
@@ -192,6 +194,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return [_ServiceList(services: _results!, waiting: _waiting)];
     }
     if (_all == null) return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
+    if (_all!.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 28),
+          child: EmptyState(
+            art: NumbersArt(),
+            title: 'No apps to show yet',
+            body: 'Numbers are on their way. Pull down to check again.',
+          ),
+        ),
+      ];
+    }
     final popularSlugs = {for (final s in _popular ?? const <Service>[]) s.slug};
     return [
       if (popularSlugs.isNotEmpty) ...[
