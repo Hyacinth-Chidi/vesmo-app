@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'package:flutter/physics.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,14 +71,16 @@ class _AppShellState extends ConsumerState<AppShell> {
 }
 
 const _tabs = [
-  ('Numbers', Icons.home_outlined, Icons.home_rounded),
+  ('Services', Icons.home_outlined, Icons.home_rounded),
   ('Orders', Icons.smartphone_outlined, Icons.smartphone),
   ('Wallet', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet),
   ('Account', Icons.person_outline, Icons.person),
 ];
 
 /// The floating pill menu. The open tab grows into a dark capsule with its
-/// name; the capsule springs to the tapped tab, and the room flows with it.
+/// name. Switching moves room only between the tab you leave and the tab you
+/// tap, on a spring with no bounce: the tabs in between slide one way and
+/// never open, so nothing shakes.
 class _TabBar extends StatefulWidget {
   const _TabBar({required this.index, required this.supportDot, required this.onTap});
   final int index;
@@ -94,22 +96,31 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
 
   /// The open tab is this much wider than a closed one (1 + _grow times).
   static const _grow = .9;
-  late final AnimationController _pos = AnimationController.unbounded(vsync: this, value: widget.index.toDouble());
+  static final _move = SpringDescription.withDurationAndBounce(duration: const Duration(milliseconds: 360));
+
+  /// Moving from tab _from to tab _to; _t runs 0 → 1.
+  late int _from = widget.index, _to = widget.index;
+  late final AnimationController _t = AnimationController(vsync: this, value: 1);
 
   @override
   void didUpdateWidget(_TabBar old) {
     super.didUpdateWidget(old);
     if (old.index == widget.index) return;
-    if (reduceMotion(context)) {
-      _pos.value = widget.index.toDouble();
-    } else {
-      _pos.springTo(widget.index.toDouble(), VesmoSprings.tab, velocity: _pos.velocity);
+    // A tap mid-move starts from whichever tab is more open right now.
+    _from = _t.value < .5 ? _from : _to;
+    _to = widget.index;
+    if (reduceMotion(context) || _from == _to) {
+      _from = _to;
+      _t.value = 1;
+      return;
     }
+    _t.value = 0;
+    _t.animateWith(SpringSimulation(_move, 0, 1, 0, snapToEnd: true));
   }
 
   @override
   void dispose() {
-    _pos.dispose();
+    _t.dispose();
     super.dispose();
   }
 
@@ -124,12 +135,15 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
         ),
         child: LayoutBuilder(
           builder: (context, c) => AnimatedBuilder(
-            animation: _pos,
+            animation: _t,
             builder: (context, _) {
-              final p = _pos.value;
+              final t = _t.value.clamp(0.0, 1.0);
               final n = _tabs.length;
-              // How open each tab is: 1 at the highlight, falling to 0 one tab away.
-              final open = [for (var i = 0; i < n; i++) max(0.0, 1 - (p - i).abs())];
+              // How open each tab is: only the tab you leave and the one you tap change.
+              final open = [
+                for (var i = 0; i < n; i++)
+                  i == _to ? (i == _from ? 1.0 : t) : (i == _from ? 1 - t : 0.0),
+              ];
               final weights = [for (final o in open) 1 + _grow * o];
               final sum = weights.reduce((a, b) => a + b);
               final widths = [for (final w in weights) c.maxWidth * w / sum];
@@ -139,10 +153,8 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
                 lefts.add(x);
                 x += w;
               }
-              final lo = p.floor().clamp(0, n - 1), hi = p.ceil().clamp(0, n - 1);
-              final f = (p - p.floor()).clamp(0.0, 1.0);
-              final capLeft = lefts[lo] + (lefts[hi] - lefts[lo]) * f;
-              final capWidth = widths[lo] + (widths[hi] - widths[lo]) * f;
+              final capLeft = lefts[_from] + (lefts[_to] - lefts[_from]) * t;
+              final capWidth = widths[_from] + (widths[_to] - widths[_from]) * t;
               return SizedBox(
                 height: _height,
                 child: Stack(children: [
@@ -151,12 +163,9 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
                     top: 0,
                     width: capWidth,
                     height: _height,
-                    child: Transform.scale(
-                      scaleX: 1 + min(.12, _pos.velocity.abs() * .02),
-                      child: Container(
-                        key: const ValueKey('tab-highlight'),
-                        decoration: BoxDecoration(color: const Color(0xFF2C2C2C), borderRadius: BorderRadius.circular(_height / 2)),
-                      ),
+                    child: Container(
+                      key: const ValueKey('tab-highlight'),
+                      decoration: BoxDecoration(color: const Color(0xFF2C2C2C), borderRadius: BorderRadius.circular(_height / 2)),
                     ),
                   ),
                   for (var i = 0; i < n; i++)
@@ -204,13 +213,20 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
             onTap: () => widget.onTap(i),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               icon,
-              if (openness > .02)
+              // The name unrolls with the tab's width instead of popping in.
+              if (openness > 0)
                 Flexible(
-                  child: Opacity(
-                    opacity: Curves.easeIn.transform(openness),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: ui(13.5, weight: 600, color: color)),
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: openness,
+                      child: Opacity(
+                        opacity: Curves.easeIn.transform(openness),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: ui(13.5, weight: 600, color: color)),
+                        ),
+                      ),
                     ),
                   ),
                 ),

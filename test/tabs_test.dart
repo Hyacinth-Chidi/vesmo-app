@@ -31,7 +31,7 @@ void main() {
   testWidgets('theOpenTabGrowsIntoALabelledCapsule', (t) async {
     await pumpApp(t, testContainer(withApps()));
     await t.pumpAndSettle();
-    expect(tabLabel('Numbers'), findsOneWidget);
+    expect(tabLabel('Services'), findsOneWidget);
     expect(tabLabel('Wallet'), findsNothing, reason: 'closed tabs are icons only');
     final open = t.getSize(find.byKey(const ValueKey('tab-highlight'))).width;
     final iconOnly = t.getSize(find.byTooltip('Orders')).width;
@@ -39,7 +39,27 @@ void main() {
     await t.tap(find.byTooltip('Wallet'));
     await settleOnWallet(t);
     expect(tabLabel('Wallet'), findsOneWidget);
-    expect(tabLabel('Numbers'), findsNothing);
+    expect(tabLabel('Services'), findsNothing);
+  });
+
+  testWidgets('switching tabs never shakes the tabs in between', (t) async {
+    await pumpApp(t, testContainer(withApps()), motion: true);
+    await t.pumpAndSettle();
+    double ordersIcon() => t.getCenter(find.descendant(of: find.byTooltip('Orders'), matching: find.byType(Icon))).dx;
+    var lastOrders = ordersIcon();
+    var lastCap = highlightOffset(t);
+    await t.tap(find.byTooltip('Wallet'));
+    for (var i = 0; i < 45; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      final o = ordersIcon(), c = highlightOffset(t);
+      expect(o, lessThanOrEqualTo(lastOrders + .01), reason: 'frame $i: Orders slides one way only');
+      expect(c, greaterThanOrEqualTo(lastCap - .01), reason: 'frame $i: the capsule never swings back');
+      expect(tabLabel('Orders'), findsNothing, reason: 'frame $i: the tab in between never opens');
+      lastOrders = o;
+      lastCap = c;
+    }
+    await settleOnWallet(t);
+    expect(tabLabel('Wallet'), findsOneWidget);
   });
 
   testWidgets('tabHighlightSlidesToTappedTab', (t) async {
@@ -81,7 +101,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Wallet'));
     await settleOnWallet(t);
-    await t.tap(find.byTooltip('Numbers'));
+    await t.tap(find.byTooltip('Services'));
     await t.pumpAndSettle();
     expect(find.text('Who needs to text you?'), findsOneWidget);
   });
