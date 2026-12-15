@@ -63,14 +63,15 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  // The profile comes with the tokens from current servers; older ones need a trip.
   Future<void> signIn(String email, String password) async {
-    await _api.login(email, password);
-    state = SessionState(signedIn: true, me: await _api.me());
+    final t = await _api.login(email, password);
+    state = SessionState(signedIn: true, me: t.me ?? await _api.me());
   }
 
   Future<void> register(String email, String password, String name) async {
-    await _api.register(email, password, name);
-    state = SessionState(signedIn: true, me: await _api.me());
+    final t = await _api.register(email, password, name);
+    state = SessionState(signedIn: true, me: t.me ?? await _api.me());
   }
 
   Future<void> refreshMe() async {

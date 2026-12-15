@@ -24,6 +24,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    // Connect to the server now, so the first real request is quick.
+    ref.read(apiProvider).warmUp().ignore();
     // Coming back to the app refreshes the account: balance and support replies.
     _life = AppLifecycleListener(onResume: () => ref.read(sessionProvider.notifier).refreshMe().ignore());
   }

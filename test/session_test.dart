@@ -47,4 +47,22 @@ void main() {
     expect(s.signedIn, isFalse);
     expect(s.notice, 'You were signed out. Please sign in again.');
   });
+
+  test('sign-in uses the profile in the answer: no second trip', () async {
+    final api = FakeVesmoApi()..me_ = me();
+    final c = testContainer(api);
+    await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
+    expect(c.read(sessionProvider).me?.name, 'Ada');
+    expect(api.calls.where((x) => x == 'me'), isEmpty, reason: 'the profile came with the tokens');
+  });
+
+  test('an older server without the profile: one more trip for it', () async {
+    final api = FakeVesmoApi()
+      ..me_ = me()
+      ..profileWithSignIn = false;
+    final c = testContainer(api);
+    await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
+    expect(c.read(sessionProvider).me?.name, 'Ada');
+    expect(api.calls, contains('me'));
+  });
 }

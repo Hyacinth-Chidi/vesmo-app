@@ -40,6 +40,10 @@ abstract class VesmoApi {
   Future<void> resendVerification();
 
   Future<Me> me();
+
+  /// Opens the connection to the server ahead of time (best effort, never
+  /// throws), so the next real request skips the secure-connection setup.
+  Future<void> warmUp();
   Future<List<LedgerEntry>> ledger({int before = 0});
 
   Future<Order> buy({required String service, required String country, required int credits, required String idempotencyKey});

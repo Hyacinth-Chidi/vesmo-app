@@ -16,6 +16,13 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Typing takes a while; have the connection ready for the button.
+    ref.read(apiProvider).warmUp().ignore();
+  }
+
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;

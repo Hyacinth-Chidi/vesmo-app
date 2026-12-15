@@ -191,6 +191,15 @@ class HttpVesmoApi implements VesmoApi {
   Future<Me> me() async => Me.fromJson(_obj(await _call('GET', '/v1/me', auth: true)));
 
   @override
+  Future<void> warmUp() async {
+    try {
+      await _client.get(Uri.parse('$_base/healthz')).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Best effort: the real request will connect if this didn't.
+    }
+  }
+
+  @override
   Future<List<LedgerEntry>> ledger({int before = 0}) async {
     final v = await _call('GET', '/v1/me/ledger', query: {if (before > 0) 'before': '$before'}, auth: true);
     return _list(v, 'entries').map(LedgerEntry.fromJson).toList();

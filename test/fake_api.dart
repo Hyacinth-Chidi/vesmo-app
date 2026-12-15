@@ -76,7 +76,14 @@ class FakeVesmoApi implements VesmoApi {
   Future<List<Country>> countries(String service, {String sort = 'success', String q = ''}) =>
       _do('countries($service, sort: $sort, q: $q)', () => countriesBySlug[service] ?? []);
 
-  Tokens _tokens() => Tokens(access: 'a', accessExpiresAt: DateTime.now().add(const Duration(minutes: 15)), refresh: 'r');
+  /// Whether sign-in answers carry the profile (newer servers do).
+  bool profileWithSignIn = true;
+
+  Tokens _tokens() => Tokens(
+      access: 'a', accessExpiresAt: DateTime.now().add(const Duration(minutes: 15)), refresh: 'r', me: profileWithSignIn ? me_ : null);
+
+  @override
+  Future<void> warmUp() async => calls.add('warmUp');
 
   @override
   Future<Tokens> register(String email, String password, String name) => _do('register($email)', () {

@@ -218,4 +218,35 @@ void main() {
     expect(t.id, 't9');
     expect(t.messages.single.body, 'Hi');
   });
+
+  test('sign-in keeps the profile the server sends with the tokens', () async {
+    final api = HttpVesmoApi(MockClient((req) async {
+      if (req.url.path == '/v1/auth/login') {
+        return json({...tokens('a1', 'r1'), 'me': {'id': 'u1', 'email': 'a@x.com', 'name': 'Ada', 'email_verified': true, 'balance': 500, 'support_unread': 2}});
+      }
+      return http.Response('', 404);
+    }), 'https://api.test', saveRefresh: (_) async {});
+    final t = await api.login('a@x.com', 'password123');
+    expect(t.me?.name, 'Ada');
+    expect(t.me?.balance, 500);
+    expect(t.me?.supportUnread, 2);
+  });
+
+  test('an older server without the profile leaves it empty', () async {
+    final api = HttpVesmoApi(MockClient((req) async => json(tokens('a1', 'r1'))), 'https://api.test', saveRefresh: (_) async {});
+    final t = await api.login('a@x.com', 'password123');
+    expect(t.me, isNull);
+  });
+
+  test('warmUp opens the connection with a health check and never throws', () async {
+    final paths = <String>[];
+    final ok = HttpVesmoApi(MockClient((req) async {
+      paths.add(req.url.path);
+      return json({'ok': true});
+    }), 'https://api.test', saveRefresh: (_) async {});
+    await ok.warmUp();
+    expect(paths, ['/healthz']);
+    final offline = HttpVesmoApi(MockClient((req) async => throw const SocketException('down')), 'https://api.test', saveRefresh: (_) async {});
+    await offline.warmUp(); // no throw: warming up is best effort
+  });
 }

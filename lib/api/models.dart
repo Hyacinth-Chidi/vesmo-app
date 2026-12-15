@@ -7,12 +7,20 @@ DateTime? _tn(Object? v) => v == null ? null : DateTime.parse(v as String);
 int? _in(Object? v) => v == null ? null : (v as num).toInt();
 
 class Tokens {
-  Tokens({required this.access, required this.accessExpiresAt, required this.refresh});
-  factory Tokens.fromJson(Map<String, dynamic> j) =>
-      Tokens(access: j['access_token'] as String, accessExpiresAt: _t(j['access_expires_at']), refresh: j['refresh_token'] as String);
+  Tokens({required this.access, required this.accessExpiresAt, required this.refresh, this.me});
+  factory Tokens.fromJson(Map<String, dynamic> j) => Tokens(
+        access: j['access_token'] as String,
+        accessExpiresAt: _t(j['access_expires_at']),
+        refresh: j['refresh_token'] as String,
+        me: j['me'] is Map<String, dynamic> ? Me.fromJson(j['me'] as Map<String, dynamic>) : null,
+      );
   final String access;
   final DateTime accessExpiresAt;
   final String refresh;
+
+  /// The profile, when the server sends it with a sign-in or sign-up (it
+  /// saves a trip); null from older servers and token refreshes.
+  final Me? me;
 }
 
 class Service {
