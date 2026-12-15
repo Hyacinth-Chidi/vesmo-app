@@ -18,6 +18,7 @@ import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/toast.dart';
 
 const _kindWords = {
   'topup': 'vCredits bought',
@@ -104,7 +105,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _buy(Pack p) async {
     final me = ref.read(sessionProvider).me;
     if (me != null && !me.emailVerified) return _askToVerify();
-    final messenger = ScaffoldMessenger.of(context);
+    final toast = toaster(context);
     setState(() => _buying = p.id);
     try {
       final pay = await ref.read(apiProvider).startKorapay(p.id);
@@ -112,15 +113,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       if (mounted) setState(() => _stillPending = false);
       final url = pay.checkoutUrl;
       final opened = url != null && await ref.read(launcherProvider)(Uri.parse(url));
-      if (!opened) messenger.showSnackBar(const SnackBar(content: Text("Couldn't open the Korapay payment page. Try again.")));
+      if (!opened) toast("Couldn't open the Korapay payment page. Try again.", kind: ToastKind.error);
     } on ApiException catch (e) {
       if (e.code == 'email_unverified') {
         if (mounted) await _askToVerify();
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+        toast(errorText(e), kind: ToastKind.error);
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+      toast(errorText(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _buying = null);
     }
@@ -129,7 +130,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _check() async {
     final pending = ref.read(pendingPaymentProvider);
     if (pending == null || _checking) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final toast = toaster(context);
     setState(() => _checking = true);
     try {
       final p = await ref.read(apiProvider).checkPayment(pending.id);
@@ -145,11 +146,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         default:
           ref.read(pendingPaymentProvider.notifier).clear();
           _stillPending = false;
-          messenger.showSnackBar(const SnackBar(content: Text("Payment didn't go through.")));
+          toast("Payment didn't go through.", kind: ToastKind.error);
       }
     } catch (e) {
       _stillPending = true;
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+      toast(errorText(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _checking = false);
     }

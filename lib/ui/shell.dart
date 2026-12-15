@@ -8,6 +8,7 @@ import '../state/providers.dart';
 import 'motion/pressable.dart';
 import 'motion/springs.dart';
 import 'theme.dart';
+import 'widgets/toast.dart';
 
 /// The tab scaffold with the floating pill menu from the reference design.
 class AppShell extends ConsumerStatefulWidget {
@@ -42,7 +43,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     // "You were signed out" and similar session notices, shown on whichever tab is open.
     ref.listen(sessionProvider.select((s) => s.notice), (_, notice) {
       if (notice == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+      showToast(context, notice);
       ref.read(sessionProvider.notifier).clearNotice();
     });
     return Scaffold(

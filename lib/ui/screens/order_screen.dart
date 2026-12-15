@@ -19,6 +19,7 @@ import '../widgets/form_bits.dart';
 import '../widgets/code_digits.dart';
 import '../widgets/sim_card.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/toast.dart';
 
 /// The number screen: watches the order until a code arrives.
 class OrderScreen extends ConsumerStatefulWidget {
@@ -108,8 +109,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
       _adopt(await call());
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(errorText(e))));
+        showToast(context, errorText(e), kind: ToastKind.error);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -143,12 +143,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
 
   void _copy(String text, String what) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$what copied'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showToast(context, '$what copied', kind: ToastKind.success, stay: const Duration(seconds: 2));
   }
 
   @override

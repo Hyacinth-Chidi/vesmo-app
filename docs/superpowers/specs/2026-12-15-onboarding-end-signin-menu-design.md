@@ -15,3 +15,12 @@ Approved by the owner on 2026-12-15, from the companion mockups
   - The capsule springs across when you switch tabs.
   - **The capsule is today's dark grey highlight (#2C2C2C) with a white icon and label, not silver** (owner, 2026-12-15).
 - **Empty catalogue:** home says "No apps to show yet — Numbers are on their way. Pull down to check again." instead of showing nothing.
+
+## Later the same day (owner)
+
+- **The home tab is called "Services"**, not "Numbers".
+- **Switching tabs doesn't shake.** Only the tab you leave and the tab you tap change size, on a spring with no bounce.
+- **Skeletons replace the loading spinners**, with the same silver sweep as the admin panel.
+- **Toasts: option A** (`toast.html`). A dark pill drops from under the status bar, and you can flick it away. Every short message uses it, and the grey Android snackbar is gone.
+  - **No green** anywhere in toasts. A success tick is black and white (a white circle with a black tick). Errors are red, notices grey.
+  - **No connection:** the message is a toast, and the screen keeps only "Try again".

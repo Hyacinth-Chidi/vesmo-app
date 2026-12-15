@@ -9,15 +9,16 @@ import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import 'delete_account_sheet.dart';
+import '../widgets/toast.dart';
 
 /// The Account tab: who is signed in, sign out, help and the legal pages.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
   Future<void> _open(BuildContext context, WidgetRef ref, Uri uri) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final toast = toaster(context);
     final ok = await ref.read(launcherProvider)(uri);
-    if (!ok) messenger.showSnackBar(SnackBar(content: Text("Couldn't open ${uri.scheme == 'mailto' ? uri.path : uri}.")));
+    if (!ok) toast("Couldn't open ${uri.scheme == 'mailto' ? uri.path : uri}.", kind: ToastKind.error);
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {

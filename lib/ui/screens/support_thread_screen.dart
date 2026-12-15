@@ -15,6 +15,7 @@ import '../widgets/form_bits.dart';
 import '../widgets/service_avatar.dart';
 import 'help_screen.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/toast.dart';
 
 /// One support conversation: the chat, the number it's about, and a reply bar.
 class SupportThreadScreen extends ConsumerStatefulWidget {
@@ -69,14 +70,14 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
     final text = _reply.text.trim();
     if (text.isEmpty || _sending) return;
     setState(() => _sending = true);
-    final messenger = ScaffoldMessenger.of(context);
+    final toast = toaster(context);
     try {
       final m = await ref.read(apiProvider).sendSupportMessage(widget.id, text);
       if (!mounted) return;
       _reply.clear();
       setState(() => _messages = [..._messages, m]);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+      toast(errorText(e), kind: ToastKind.error);
     } finally {
       if (mounted) setState(() => _sending = false);
     }

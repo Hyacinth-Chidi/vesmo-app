@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../motion/pressable.dart';
 import '../../state/providers.dart';
 import '../widgets/form_bits.dart';
+import '../widgets/toast.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key, required this.onDone});
@@ -64,10 +65,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ErrorLine(_error),
         Pressable(child: FilledButton(
           onPressed: _busy ? null : () {
-            final messenger = ScaffoldMessenger.of(context);
+            final toast = toaster(context);
             _run(() async {
               await api.resetPassword(_email.text.trim(), _code.text, _password.text);
-              messenger.showSnackBar(const SnackBar(content: Text('Password changed. Sign in with your new password.')));
+              toast('Password changed. Sign in with your new password.', kind: ToastKind.success);
               if (mounted) widget.onDone();
             });
           },
