@@ -3,11 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion/pressable.dart';
 import '../../state/providers.dart';
+import '../theme.dart';
 import '../widgets/form_bits.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key, required this.onDone});
+  const RegisterScreen({super.key, required this.onDone, this.onSignIn, this.onNotNow});
   final VoidCallback onDone;
+
+  /// "I have an account" and "Not now", shown when given (the sign-up sheet).
+  final VoidCallback? onSignIn, onNotNow;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -46,6 +50,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         LabeledField(label: 'Password', controller: _password, obscure: true, hint: '8 to 72 characters', autofill: const [AutofillHints.newPassword]),
         ErrorLine(_error),
         Pressable(child: FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating…' : 'Create account'))),
+        if (widget.onSignIn != null || widget.onNotNow != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            // One line; shrinks rather than overflow with very large text.
+            child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.onSignIn != null) Pressable(scale: .94, child: TextButton(onPressed: widget.onSignIn, child: const Text('I have an account'))),
+              if (widget.onSignIn != null && widget.onNotNow != null) Text('·', style: ui(14, color: VesmoColors.faint)),
+              if (widget.onNotNow != null) Pressable(scale: .94, child: TextButton(onPressed: widget.onNotNow, child: const Text('Not now'))),
+            ])),
+          ),
       ],
     );
   }

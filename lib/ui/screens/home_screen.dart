@@ -130,12 +130,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ] else
                   const VesmoLogo(),
                 const Spacer(),
-                if (!session.signedIn)
-                  Pressable(child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(96, 40)),
-                    onPressed: () => context.push('/sign-in'),
-                    child: const Text('Sign in'),
-                  )),
+                if (!session.signedIn) const _SignInRing(),
               ]),
               if (me != null) ...[
                 const SizedBox(height: 20),
@@ -223,6 +218,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+
+/// Signed out: a person in a silver ring, where your avatar sits once you're
+/// signed in. Opens the sign-in sheet.
+class _SignInRing extends StatelessWidget {
+  const _SignInRing();
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: 'Sign in',
+        excludeSemantics: true,
+        child: Pressable(
+          scale: .9,
+          child: InkWell(
+            key: const ValueKey('sign-in-ring'),
+            customBorder: const CircleBorder(),
+            onTap: () => context.push('/sign-in'),
+            child: Container(
+              width: 40,
+              height: 40,
+              padding: const EdgeInsets.all(1.5),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: VesmoColors.simSilver, stops: [0, .38, .66, 1]),
+              ),
+              child: Container(
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF121212)),
+                child: const Icon(Icons.person_outline_rounded, size: 21, color: VesmoColors.text),
+              ),
+            ),
+          ),
+        ),
+      );
+}
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

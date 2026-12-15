@@ -24,7 +24,7 @@ void main() {
   });
 
   testWidgets('pushedScreenDimsTheOneBehind', (t) async {
-    final r = await pumpApp(t, testContainer(FakeVesmoApi()), motion: true);
+    final r = await pumpApp(t, testContainer(FakeVesmoApi()..services_ = sampleApps()), motion: true);
     await t.pumpAndSettle();
     r.push('/help');
     await t.pumpAndSettle();

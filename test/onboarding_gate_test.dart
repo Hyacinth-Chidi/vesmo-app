@@ -81,24 +81,43 @@ void main() {
     expect(store.value, isTrue);
   });
 
-  testWidgets('createAccountOpensRegister', (t) async {
+  testWidgets('continueShowsHomeWithTheSignUpSheetOverIt', (t) async {
     final r = await pumpGate(t, testContainer(FakeVesmoApi(), onboarding: MemoryOnboardingStore(false)));
     await toLastPage(t);
-    await t.tap(find.text('Create an account'));
+    await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(currentPath(r), '/register');
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text(home), findsOneWidget, reason: 'home stays behind the sheet');
+    expect(find.byType(AppBar), findsNothing, reason: 'a sheet, not a full page');
     r.pop();
     await t.pumpAndSettle();
     expect(currentPath(r), '/');
     expect(find.text(home), findsOneWidget);
   });
 
-  testWidgets('iHaveAnAccountOpensSignIn', (t) async {
+  testWidgets('notNowClosesTheSheetAndStaysHome', (t) async {
     final r = await pumpGate(t, testContainer(FakeVesmoApi(), onboarding: MemoryOnboardingStore(false)));
     await toLastPage(t);
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(currentPath(r), '/');
+    expect(find.text('Create your account'), findsNothing);
+    expect(find.text(home), findsOneWidget);
+  });
+
+  testWidgets('iHaveAnAccountSwitchesToSignIn', (t) async {
+    final r = await pumpGate(t, testContainer(FakeVesmoApi(), onboarding: MemoryOnboardingStore(false)));
+    await toLastPage(t);
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
     await t.tap(find.text('I have an account'));
     await t.pumpAndSettle();
     expect(currentPath(r), '/sign-in');
+    expect(find.text('Create your account'), findsNothing);
+    expect(find.text(home), findsOneWidget, reason: 'still a sheet over home');
   });
 
   testWidgets('systemBackGoesToPreviousPage', (t) async {
@@ -118,7 +137,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     }
     await t.pump(const Duration(seconds: 1));
-    await t.tap(find.text('Create an account'));
+    await t.tap(find.text('Continue'));
     await t.pump(const Duration(milliseconds: 120));
     expect(find.text(page3, skipOffstage: false), findsOneWidget, reason: 'onboarding is still zooming away');
     expect(find.text(home), findsOneWidget, reason: 'the app grows in beneath it');

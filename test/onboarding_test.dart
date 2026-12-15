@@ -48,9 +48,10 @@ void main() {
     await t.pumpAndSettle();
     expect(shown(p3), findsOneWidget);
     expect(shown(p3body), findsOneWidget);
-    expect(shown('Create an account'), findsOneWidget);
-    expect(shown('I have an account'), findsOneWidget);
-    expect(shown('Look around first'), findsOneWidget);
+    expect(shown('Continue'), findsOneWidget);
+    expect(shown('Create an account'), findsNothing, reason: 'sign-up moves to the sheet on home');
+    expect(shown('I have an account'), findsNothing);
+    expect(shown('Look around first'), findsNothing);
     expect(shown('Skip'), findsNothing);
     expect(shown('Next'), findsNothing);
   });
@@ -72,10 +73,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Next'));
     await t.pumpAndSettle();
-    await t.tap(shown('Create an account'));
-    await t.tap(shown('I have an account'));
-    await t.tap(shown('Look around first'));
-    expect(exits, [OnboardingExit.lookAround, OnboardingExit.createAccount, OnboardingExit.signIn, OnboardingExit.lookAround]);
+    await t.tap(shown('Continue'));
+    expect(exits, [OnboardingExit.lookAround, OnboardingExit.createAccount]);
   });
 
   testWidgets('rapidNextStopsOnLastPage', (t) async {
@@ -87,7 +86,7 @@ void main() {
     }
     await settle(t, motion: true);
     expect(shown(p3), findsOneWidget);
-    expect(exits, isEmpty, reason: 'fast taps on Next never press "Create an account" underneath');
+    expect(exits, isEmpty, reason: 'fast taps on Next never press "Continue" underneath');
     await t.pumpWidget(const SizedBox());
   });
 

@@ -26,7 +26,9 @@ void main() {
     expect(find.byType(VCoin), findsWidgets, reason: 'prices carry the V coin');
     expect(find.text('credits'), findsNothing);
     expect(find.text('Out of stock'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Sign in'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Sign in'), findsNothing, reason: 'the person ring replaced the pill');
+    expect(find.byKey(const ValueKey('sign-in-ring')), findsOneWidget);
+    expect(find.bySemanticsLabel('Sign in'), findsOneWidget);
     expect(find.byType(VesmoLogo), findsOneWidget);
     expect(find.bySemanticsLabel('Vesmo'), findsOneWidget);
   });
@@ -77,6 +79,17 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('WhatsApp'), findsWidgets);
+  });
+
+  testWidgets('the person ring opens sign-in as a sheet over home', (tester) async {
+    final api = FakeVesmoApi()..services_ = catalogue();
+    final router = await pumpApp(tester, testContainer(api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sign-in-ring')));
+    await tester.pumpAndSettle();
+    expect(currentPath(router), '/sign-in');
+    expect(find.text('Who needs to text you?'), findsOneWidget, reason: 'home stays behind the sheet');
+    expect(find.byType(AppBar), findsNothing);
   });
 
   testWidgets('an empty catalogue says so instead of a blank screen', (tester) async {

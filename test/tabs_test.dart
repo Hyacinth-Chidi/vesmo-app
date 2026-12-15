@@ -14,24 +14,53 @@ Future<void> settleOnWallet(WidgetTester t) async {
 double highlightOffset(WidgetTester t) =>
     t.getTopLeft(find.byKey(const ValueKey('tab-highlight'))).dx - t.getTopLeft(find.byKey(const ValueKey('tab-bar'))).dx;
 
+FakeVesmoApi withApps() => FakeVesmoApi()..services_ = sampleApps();
+
+Finder tabLabel(String name) => find.descendant(of: find.byKey(const ValueKey('tab-bar')), matching: find.text(name));
+
 void main() {
-  testWidgets('tabHighlightSlidesToTappedTab', (t) async {
-    await pumpApp(t, testContainer(FakeVesmoApi()), motion: true);
+  testWidgets('theMenuIsWideAndCentred', (t) async {
+    await pumpApp(t, testContainer(withApps()));
     await t.pumpAndSettle();
-    final home = highlightOffset(t); // padding 6 + the pill's 1 px border
-    expect(home, closeTo(7, .5));
+    final bar = t.getRect(find.byKey(const ValueKey('tab-bar')));
+    final screen = t.view.physicalSize / t.view.devicePixelRatio;
+    expect(bar.width, closeTo((screen.width - 32).clamp(0, 420), .5), reason: '16 px each side, at most 420 wide');
+    expect(bar.center.dx, closeTo(screen.width / 2, .5));
+  });
+
+  testWidgets('theOpenTabGrowsIntoALabelledCapsule', (t) async {
+    await pumpApp(t, testContainer(withApps()));
+    await t.pumpAndSettle();
+    expect(tabLabel('Numbers'), findsOneWidget);
+    expect(tabLabel('Wallet'), findsNothing, reason: 'closed tabs are icons only');
+    final open = t.getSize(find.byKey(const ValueKey('tab-highlight'))).width;
+    final iconOnly = t.getSize(find.byTooltip('Orders')).width;
+    expect(open, greaterThan(iconOnly * 1.5));
+    await t.tap(find.byTooltip('Wallet'));
+    await settleOnWallet(t);
+    expect(tabLabel('Wallet'), findsOneWidget);
+    expect(tabLabel('Numbers'), findsNothing);
+  });
+
+  testWidgets('tabHighlightSlidesToTappedTab', (t) async {
+    await pumpApp(t, testContainer(withApps()), motion: true);
+    await t.pumpAndSettle();
+    final home = highlightOffset(t);
     await t.tap(find.byTooltip('Wallet'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     final mid = highlightOffset(t);
-    expect(mid, greaterThan(home));
-    expect(mid, lessThan(home + 120));
+    expect(mid, greaterThan(home), reason: 'moving, not jumping');
     await settleOnWallet(t);
-    expect(highlightOffset(t), closeTo(home + 2 * 60, .5));
+    final end = highlightOffset(t);
+    expect(end, greaterThan(mid));
+    final wallet = t.getRect(find.byTooltip('Wallet'));
+    final bar = t.getRect(find.byKey(const ValueKey('tab-bar')));
+    expect(end, closeTo(wallet.left - bar.left, 1), reason: 'it lands on the Wallet tab');
   });
 
   testWidgets('tabsCrossFade', (t) async {
-    await pumpApp(t, testContainer(FakeVesmoApi()), motion: true);
+    await pumpApp(t, testContainer(withApps()), motion: true);
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Wallet'));
     await t.pump();
@@ -44,7 +73,7 @@ void main() {
   });
 
   testWidgets('tabsKeepTheirPlace', (t) async {
-    final r = await pumpApp(t, testContainer(FakeVesmoApi()), motion: true);
+    final r = await pumpApp(t, testContainer(withApps()), motion: true);
     await t.pumpAndSettle();
     r.push('/help');
     await t.pumpAndSettle();

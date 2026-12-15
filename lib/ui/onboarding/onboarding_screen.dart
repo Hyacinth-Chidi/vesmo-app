@@ -11,7 +11,7 @@ import 'onboarding_art.dart';
 enum OnboardingExit { lookAround, createAccount, signIn }
 
 /// First-launch onboarding: three pages in style A with depth, stretching
-/// dots, and "Next" turning into "Create an account" on the last page.
+/// dots, and "Next" turning into "Continue" on the last page.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone});
   final ValueChanged<OnboardingExit> onDone;
@@ -173,40 +173,21 @@ class OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPro
                           right: 0,
                           top: 0,
                           // Only once the last page has fully arrived: fast taps on Next
-                          // must never land on "Create an account" underneath.
+                          // must never land on "Continue" underneath.
                           child: IgnorePointer(
                             ignoring: !lastReady,
                             child: Opacity(
                               opacity: t,
                               child: Transform.translate(
                                 offset: Offset(0, (1 - t) * 10),
-                                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                  Pressable(
-                                    child: FilledButton(
-                                      onPressed: () => widget.onDone(OnboardingExit.createAccount),
-                                      child: const Text('Create an account'),
-                                    ),
+                                // Continue leads home, where the sign-up sheet rises; "I have
+                                // an account" and "Not now" live in that sheet.
+                                child: Pressable(
+                                  child: FilledButton(
+                                    onPressed: () => widget.onDone(OnboardingExit.createAccount),
+                                    child: const Text('Continue'),
                                   ),
-                                  const SizedBox(height: 6),
-                                  // One line; shrinks rather than overflow with very large text.
-                                  FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    Pressable(
-                                      scale: .94,
-                                      child: TextButton(
-                                        onPressed: () => widget.onDone(OnboardingExit.signIn),
-                                        child: const Text('I have an account'),
-                                      ),
-                                    ),
-                                    Text('·', style: ui(14, color: VesmoColors.faint)),
-                                    Pressable(
-                                      scale: .94,
-                                      child: TextButton(
-                                        onPressed: () => widget.onDone(OnboardingExit.lookAround),
-                                        child: const Text('Look around first'),
-                                      ),
-                                    ),
-                                  ])),
-                                ]),
+                                ),
                               ),
                             ),
                           ),

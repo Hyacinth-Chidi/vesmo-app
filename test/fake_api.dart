@@ -3,6 +3,11 @@ import 'dart:async';
 import 'package:vesmo/api/vesmo_api.dart';
 
 /// In-memory VesmoApi for widget tests: script data and errors, read the call log.
+/// One app in stock, for tests that run with motion on: an empty catalogue
+/// shows the empty state, whose art floats forever and never "settles".
+List<Service> sampleApps() =>
+    [Service(slug: 'whatsapp', name: 'WhatsApp', fromCredits: 99, inStock: true, countryCount: 38, popular: true)];
+
 class FakeVesmoApi implements VesmoApi {
   final List<String> calls = [];
   void Function() _onSignedOut = () {};

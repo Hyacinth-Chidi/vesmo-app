@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'motion/fading_branches.dart';
+import 'motion/sheet.dart';
 import 'screens/account_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import '../api/vesmo_api.dart';
@@ -48,16 +49,24 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
         GoRoute(path: '/help/new', builder: (_, s) => SupportNewScreen(orderId: s.uri.queryParameters['order'])),
         GoRoute(path: '/help/:id', builder: (_, s) => SupportThreadScreen(id: s.pathParameters['id']!)),
+        // Signing in and up happen in sheets over whatever screen you were on.
         GoRoute(
           path: '/sign-in',
-          builder: (context, s) => SignInScreen(
+          pageBuilder: (context, s) => VesmoSheetPage(key: s.pageKey, child: SignInScreen(
             onDone: () => _finish(context, s.uri.queryParameters['next']),
             onRegister: () => context.pushReplacement(Uri(path: '/register', queryParameters: s.uri.queryParameters.isEmpty ? null : s.uri.queryParameters).toString()),
             onForgot: () => context.push('/forgot-password'),
-          ),
+          )),
         ),
-        GoRoute(path: '/register', builder: (context, s) => RegisterScreen(onDone: () => context.pushReplacement('/verify-email'))),
-        GoRoute(path: '/verify-email', builder: (context, s) => VerifyEmailScreen(onDone: () => _finish(context, s.uri.queryParameters['next']))),
-        GoRoute(path: '/forgot-password', builder: (context, s) => ForgotPasswordScreen(onDone: () => context.pop())),
+        GoRoute(
+          path: '/register',
+          pageBuilder: (context, s) => VesmoSheetPage(key: s.pageKey, child: RegisterScreen(
+            onDone: () => context.pushReplacement('/verify-email'),
+            onSignIn: () => context.pushReplacement(Uri(path: '/sign-in', queryParameters: s.uri.queryParameters.isEmpty ? null : s.uri.queryParameters).toString()),
+            onNotNow: () => context.pop(),
+          )),
+        ),
+        GoRoute(path: '/verify-email', pageBuilder: (context, s) => VesmoSheetPage(key: s.pageKey, child: VerifyEmailScreen(onDone: () => _finish(context, s.uri.queryParameters['next'])))),
+        GoRoute(path: '/forgot-password', pageBuilder: (context, s) => VesmoSheetPage(key: s.pageKey, child: ForgotPasswordScreen(onDone: () => context.pop()))),
       ],
     );

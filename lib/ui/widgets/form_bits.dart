@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/vesmo_api.dart';
 import '../theme.dart';
+import '../motion/sheet.dart';
 
 /// Message for an error thrown by the API (or anything else).
 String errorText(Object e) => e is ApiException ? e.message : 'Something went wrong. Please try again.';
@@ -16,6 +17,18 @@ class AuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Opened as a sheet (the usual way): a compact form, no app bar.
+    if (ModalRoute.of(context) is VesmoSheetRoute) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, style: ui(22, weight: 600)),
+          if (intro != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(intro!, style: ui(13.5, color: VesmoColors.muted, height: 1.45))),
+          const SizedBox(height: 18),
+          ...children,
+        ]),
+      );
+    }
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(

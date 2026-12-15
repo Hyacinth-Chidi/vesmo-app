@@ -88,7 +88,9 @@ void main() {
   });
 
   testWidgets('homeShowsGainChipWhenBalanceRises', (t) async {
-    final a = FakeVesmoApi()..signIn(Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 948));
+    final a = FakeVesmoApi()
+      ..services_ = sampleApps()
+      ..signIn(Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 948));
     final c = testContainer(a);
     await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
     await pumpApp(t, c, motion: true);

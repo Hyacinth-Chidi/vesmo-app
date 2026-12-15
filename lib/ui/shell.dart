@@ -50,15 +50,20 @@ class _AppShellState extends ConsumerState<AppShell> {
       extendBody: true,
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _TabBar(
-              index: shell.currentIndex,
-              supportDot: supportDot,
-              onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        // Wide and centred: 16 px from each edge, at most 420 px on big screens.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _TabBar(
+                index: shell.currentIndex,
+                supportDot: supportDot,
+                onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -72,8 +77,8 @@ const _tabs = [
   ('Account', Icons.person_outline, Icons.person),
 ];
 
-/// The floating pill menu. The highlight slides to the tapped tab on a spring
-/// and stretches a little while it moves.
+/// The floating pill menu. The open tab grows into a dark capsule with its
+/// name; the capsule springs to the tapped tab, and the room flows with it.
 class _TabBar extends StatefulWidget {
   const _TabBar({required this.index, required this.supportDot, required this.onTap});
   final int index;
@@ -85,7 +90,10 @@ class _TabBar extends StatefulWidget {
 }
 
 class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
-  static const _slot = 54.0, _gap = 6.0, _height = 44.0;
+  static const _height = 46.0;
+
+  /// The open tab is this much wider than a closed one (1 + _grow times).
+  static const _grow = .9;
   late final AnimationController _pos = AnimationController.unbounded(vsync: this, value: widget.index.toDouble());
 
   @override
@@ -108,73 +116,105 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => Container(
         key: const ValueKey('tab-bar'),
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
           color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(_height / 2 + 5),
           border: Border.all(color: VesmoColors.line),
         ),
-        child: Stack(children: [
-          AnimatedBuilder(
+        child: LayoutBuilder(
+          builder: (context, c) => AnimatedBuilder(
             animation: _pos,
-            builder: (context, _) => Positioned(
-              left: _pos.value * (_slot + _gap),
-              top: 0,
-              child: Transform.scale(
-                scaleX: 1 + min(.3, _pos.velocity.abs() * .05),
-                child: Container(
-                  key: const ValueKey('tab-highlight'),
-                  width: _slot,
-                  height: _height,
-                  decoration: BoxDecoration(color: const Color(0xFF2C2C2C), borderRadius: BorderRadius.circular(_height / 2)),
-                ),
-              ),
-            ),
-          ),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < _tabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: _gap),
-              _tab(i),
-            ],
-          ]),
-        ]),
-      );
-
-  Widget _tab(int i) {
-    final on = widget.index == i;
-    return Tooltip(
-      message: _tabs[i].$1,
-      child: Semantics(
-        button: true,
-        selected: on,
-        label: _tabs[i].$1,
-        child: Pressable(
-          scale: .9,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(_height / 2),
-            onTap: () => widget.onTap(i),
-            child: SizedBox(
-              width: _slot,
-              height: _height,
-              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                Icon(on ? _tabs[i].$3 : _tabs[i].$2, size: 21, color: on ? VesmoColors.text : const Color(0xFF7A7A7A)),
-                if (i == 3 && widget.supportDot)
+            builder: (context, _) {
+              final p = _pos.value;
+              final n = _tabs.length;
+              // How open each tab is: 1 at the highlight, falling to 0 one tab away.
+              final open = [for (var i = 0; i < n; i++) max(0.0, 1 - (p - i).abs())];
+              final weights = [for (final o in open) 1 + _grow * o];
+              final sum = weights.reduce((a, b) => a + b);
+              final widths = [for (final w in weights) c.maxWidth * w / sum];
+              final lefts = <double>[];
+              var x = 0.0;
+              for (final w in widths) {
+                lefts.add(x);
+                x += w;
+              }
+              final lo = p.floor().clamp(0, n - 1), hi = p.ceil().clamp(0, n - 1);
+              final f = (p - p.floor()).clamp(0.0, 1.0);
+              final capLeft = lefts[lo] + (lefts[hi] - lefts[lo]) * f;
+              final capWidth = widths[lo] + (widths[hi] - widths[lo]) * f;
+              return SizedBox(
+                height: _height,
+                child: Stack(children: [
                   Positioned(
-                    right: 13,
-                    top: 8,
-                    child: Container(
-                      key: const ValueKey('account-tab-dot'),
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: VesmoColors.success,
-                        border: Border.all(color: const Color(0xFF1A1A1A), width: 1.5),
+                    left: capLeft,
+                    top: 0,
+                    width: capWidth,
+                    height: _height,
+                    child: Transform.scale(
+                      scaleX: 1 + min(.12, _pos.velocity.abs() * .02),
+                      child: Container(
+                        key: const ValueKey('tab-highlight'),
+                        decoration: BoxDecoration(color: const Color(0xFF2C2C2C), borderRadius: BorderRadius.circular(_height / 2)),
                       ),
                     ),
                   ),
-              ]),
+                  for (var i = 0; i < n; i++)
+                    Positioned(left: lefts[i], top: 0, width: widths[i], height: _height, child: _tab(i, open[i])),
+                ]),
+              );
+            },
+          ),
+        ),
+      );
+
+  Widget _tab(int i, double openness) {
+    final on = widget.index == i;
+    final label = _tabs[i].$1;
+    final color = Color.lerp(const Color(0xFF7A7A7A), VesmoColors.text, openness)!;
+    final icon = Stack(clipBehavior: Clip.none, children: [
+      Icon(on ? _tabs[i].$3 : _tabs[i].$2, size: 21, color: color),
+      if (i == 3 && widget.supportDot)
+        Positioned(
+          right: -3,
+          top: -2,
+          child: Container(
+            key: const ValueKey('account-tab-dot'),
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: VesmoColors.success,
+              border: Border.all(color: const Color(0xFF1A1A1A), width: 1.5),
             ),
+          ),
+        ),
+    ]);
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: on,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          scale: .92,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(_height / 2),
+            onTap: () => widget.onTap(i),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              icon,
+              if (openness > .02)
+                Flexible(
+                  child: Opacity(
+                    opacity: Curves.easeIn.transform(openness),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: ui(13.5, weight: 600, color: color)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
         ),
       ),
