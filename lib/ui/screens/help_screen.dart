@@ -39,7 +39,7 @@ const _faq = [
         'message us with the time you paid.'
   ),
   (
-    'Can I get my vCredits back as naira?',
+    'Can I get my vCredits back as cash?',
     "No. vCredits are for buying numbers in Vesmo and can't be exchanged for money. If a code doesn't arrive, the vCredits for that number come back."
   ),
   ('How do I delete my account?', 'Open Account and tap Delete account.'),

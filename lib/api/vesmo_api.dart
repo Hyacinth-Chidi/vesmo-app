@@ -60,8 +60,11 @@ abstract class VesmoApi {
   Future<SupportThread> createSupportThread(String topic, String? orderId, String body);
   Future<SupportThread> supportThread(String id);
   Future<SupportMessage> sendSupportMessage(String id, String body);
-  Future<List<Pack>> packs();
-  Future<Payment> startKorapay(int packId);
+  /// Packs priced for [country] (two letters, or "OTHER" for US dollars).
+  Future<PackList> packs({required String country});
+
+  /// Starts a Korapay payment at the price the customer saw.
+  Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor});
   Future<Payment> payment(String id);
   Future<Payment> checkPayment(String id);
 }

@@ -253,11 +253,14 @@ class HttpVesmoApi implements VesmoApi {
       _obj(await _call('POST', '/v1/support/threads/${Uri.encodeComponent(id)}/messages', body: {'body': body}, auth: true)));
 
   @override
-  Future<List<Pack>> packs() async => _list(await _call('GET', '/v1/packs'), 'packs').map(Pack.fromJson).toList();
+  Future<PackList> packs({required String country}) async =>
+      // "OTHER" isn't a country; the server prices anything it doesn't sell in locally in US dollars.
+      PackList.fromJson(_obj(await _call('GET', '/v1/packs', query: {'country': country == 'OTHER' ? 'ZZ' : country})));
 
   @override
-  Future<Payment> startKorapay(int packId) async =>
-      Payment.fromJson(_obj(await _call('POST', '/v1/payments/korapay', body: {'pack_id': packId}, auth: true)));
+  Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor}) async =>
+      Payment.fromJson(_obj(await _call('POST', '/v1/payments/korapay',
+          body: {'pack_id': packId, 'currency': currency, 'amount_minor': amountMinor}, auth: true)));
 
   @override
   Future<Payment> payment(String id) async => Payment.fromJson(_obj(await _call('GET', '/v1/payments/${Uri.encodeComponent(id)}', auth: true)));

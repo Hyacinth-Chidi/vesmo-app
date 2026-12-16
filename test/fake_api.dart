@@ -21,6 +21,10 @@ class FakeVesmoApi implements VesmoApi {
   Map<String, List<Order>> orderReplies = {}; // successive replies for order(id)
   List<LedgerEntry> ledger_ = [];
   List<Pack> packs_ = [];
+  PackCurrency? packCurrency = currencyFor('NGN');
+
+  /// Answers by country; any other country gets [packCurrency] and [packs_].
+  final Map<String, PackList> packsFor = {};
   Map<String, Logo> logos_ = {};
   List<SupportThread> supportThreads_ = [];
   Map<String, SupportThread> supportThreadById = {};
@@ -167,9 +171,11 @@ class FakeVesmoApi implements VesmoApi {
   Future<Logo?> logo(String slug) => _do('logo($slug)', () => logos_[slug]);
 
   @override
-  Future<List<Pack>> packs() => _do('packs', () => packs_);
+  Future<PackList> packs({required String country}) =>
+      _do('packs($country)', () => packsFor[country] ?? PackList(currency: packCurrency, packs: packs_));
   @override
-  Future<Payment> startKorapay(int packId) => _do('startKorapay($packId)', () => started!);
+  Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor}) =>
+      _do('startKorapay($packId, $currency, $amountMinor)', () => started!);
   @override
   Future<Payment> payment(String id) => _do('payment($id)', () => started!);
   @override

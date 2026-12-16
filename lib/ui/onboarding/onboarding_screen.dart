@@ -94,7 +94,7 @@ class OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPro
       (OnboardingArt2(landKey: _landKey), 'Pick a country. The code shows up in seconds.',
           'See the price and how often codes arrive before you buy.', 1.1),
       (const OnboardingArt3(), 'No code? Your vCredits come back.',
-          'Pay in naira. No code in time means an automatic refund.', 1.1),
+          'Pay with card, bank or mobile money. No code in time means an automatic refund.', 1.1),
     ];
     return Scaffold(
       backgroundColor: VesmoColors.background,

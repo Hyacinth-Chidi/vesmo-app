@@ -116,35 +116,86 @@ class Me {
 }
 
 class LedgerEntry {
-  LedgerEntry({required this.id, required this.kind, required this.amount, required this.createdAt, this.orderId});
-  factory LedgerEntry.fromJson(Map<String, dynamic> j) => LedgerEntry(
-        id: (j['id'] as num).toInt(),
-        kind: j['kind'] as String,
-        amount: (j['amount'] as num).toInt(),
-        createdAt: _t(j['created_at']),
-        orderId: j['order_id'] as String?,
-      );
+  LedgerEntry({required this.id, required this.kind, required this.amount, required this.createdAt, this.orderId,
+      this.paidMinor, this.paidCurrency});
+  factory LedgerEntry.fromJson(Map<String, dynamic> j) {
+    final paid = j['paid'] as Map<String, dynamic>?;
+    return LedgerEntry(
+      id: (j['id'] as num).toInt(),
+      kind: j['kind'] as String,
+      amount: (j['amount'] as num).toInt(),
+      createdAt: _t(j['created_at']),
+      orderId: j['order_id'] as String?,
+      paidMinor: _in(paid?['minor']),
+      paidCurrency: paid?['currency'] as String?,
+    );
+  }
   final int id;
   final String kind;
   final int amount;
   final DateTime createdAt;
   final String? orderId;
+
+  /// What a top-up cost, in [paidCurrency]'s smallest unit; null for other kinds.
+  final int? paidMinor;
+  final String? paidCurrency;
 }
 
+/// A currency packs are priced in: its code, symbol and number of decimals.
+class PackCurrency {
+  const PackCurrency({required this.code, required this.symbol, required this.digits});
+  factory PackCurrency.fromJson(Map<String, dynamic> j) =>
+      PackCurrency(code: j['code'] as String, symbol: j['symbol'] as String, digits: (j['digits'] as num).toInt());
+  final String code, symbol;
+  final int digits;
+}
+
+/// The currencies Vesmo sells in, so a history row can show any of them.
+const knownCurrencies = <String, PackCurrency>{
+  'NGN': PackCurrency(code: 'NGN', symbol: '₦', digits: 2),
+  'KES': PackCurrency(code: 'KES', symbol: 'KSh', digits: 2),
+  'GHS': PackCurrency(code: 'GHS', symbol: 'GH₵', digits: 2),
+  'ZAR': PackCurrency(code: 'ZAR', symbol: 'R', digits: 2),
+  'XOF': PackCurrency(code: 'XOF', symbol: 'CFA', digits: 0),
+  'XAF': PackCurrency(code: 'XAF', symbol: 'FCFA', digits: 0),
+  'EGP': PackCurrency(code: 'EGP', symbol: 'E£', digits: 2),
+  'TZS': PackCurrency(code: 'TZS', symbol: 'TSh', digits: 2),
+  'USD': PackCurrency(code: 'USD', symbol: r'$', digits: 2),
+};
+
+/// The currency for [code]; an unknown one shows its code with 2 decimals.
+PackCurrency currencyFor(String code) => knownCurrencies[code] ?? PackCurrency(code: code, symbol: code, digits: 2);
+
 class Pack {
-  Pack({required this.id, required this.name, required this.credits, required this.badge, required this.korapayKobo});
+  Pack({required this.id, required this.name, required this.credits, required this.badge, required this.priceMinor});
   factory Pack.fromJson(Map<String, dynamic> j) => Pack(
         id: (j['id'] as num).toInt(),
         name: j['name'] as String,
         credits: (j['credits'] as num).toInt(),
         badge: j['badge'] as String? ?? '',
-        korapayKobo: (j['korapay_kobo'] as num).toInt(),
+        priceMinor: (j['price_minor'] as num).toInt(),
       );
   final int id;
   final String name;
   final int credits;
   final String badge;
-  final int korapayKobo;
+
+  /// The price in the list's currency, in its smallest unit (kobo, cents…).
+  final int priceMinor;
+}
+
+/// The packs on sale in one country. No [currency] means no top-ups there.
+class PackList {
+  PackList({required this.currency, required this.packs});
+  factory PackList.fromJson(Map<String, dynamic> j) {
+    final c = j['currency'] as Map<String, dynamic>?;
+    return PackList(
+      currency: c == null ? null : PackCurrency.fromJson(c),
+      packs: [for (final p in (j['packs'] as List? ?? const [])) Pack.fromJson(p as Map<String, dynamic>)],
+    );
+  }
+  final PackCurrency? currency;
+  final List<Pack> packs;
 }
 
 class Payment {

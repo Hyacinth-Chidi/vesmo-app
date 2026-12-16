@@ -7,6 +7,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../../state/region.dart';
 import '../motion/entrance.dart';
 import '../motion/rolling_number.dart';
 import '../art/empty_art.dart';
@@ -38,7 +39,7 @@ class WalletScreen extends ConsumerStatefulWidget {
 }
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
-  List<Pack>? _packs;
+  PackList? _packs;
   List<LedgerEntry>? _ledger;
   Object? _error;
   int? _buying;
@@ -63,15 +64,33 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _load() async {
     final api = ref.read(apiProvider);
     try {
-      final (packs, ledger) = await (api.packs(), api.ledger()).wait;
+      final country = await ref.read(regionProvider.future);
+      final (packs, ledger) = await (api.packs(country: country), api.ledger()).wait;
       if (!mounted) return;
       setState(() {
         _packs = packs;
         _ledger = ledger;
         _error = null;
       });
-    } on ParallelWaitError<(List<Pack>?, List<LedgerEntry>?), (AsyncError?, AsyncError?)> catch (e) {
+    } on ParallelWaitError<(PackList?, List<LedgerEntry>?), (AsyncError?, AsyncError?)> catch (e) {
       if (mounted) setState(() => _error = e.errors.$1?.error ?? e.errors.$2?.error ?? e);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Fresh prices: the country changed (pass it: the provider's future can
+  /// still hold the old one while listeners run), or the server said they moved.
+  Future<void> _reloadPacks([String? newCountry]) async {
+    try {
+      final String country = newCountry ?? await ref.read(regionProvider.future);
+      final p = await ref.read(apiProvider).packs(country: country);
+      if (mounted) {
+        setState(() {
+          _packs = p;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -106,10 +125,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _buy(Pack p) async {
     final me = ref.read(sessionProvider).me;
     if (me != null && !me.emailVerified) return _askToVerify();
+    final currency = _packs?.currency;
+    if (currency == null) return;
     final toast = toaster(context);
     setState(() => _buying = p.id);
     try {
-      final pay = await ref.read(apiProvider).startKorapay(p.id);
+      final pay = await ref.read(apiProvider).startKorapay(p.id, currency: currency.code, amountMinor: p.priceMinor);
       ref.read(pendingPaymentProvider.notifier).set(pay);
       if (mounted) setState(() => _stillPending = false);
       final url = pay.checkoutUrl;
@@ -124,6 +145,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     } on ApiException catch (e) {
       if (e.code == 'email_unverified') {
         if (mounted) await _askToVerify();
+      } else if (e.code == 'price_changed') {
+        // Never charge a price the customer didn't see: show the new ones.
+        toast('Prices just updated');
+        await _reloadPacks();
+      } else if (e.code == 'currency_unavailable') {
+        toast(errorText(e), kind: ToastKind.error);
+        await _reloadPacks();
       } else {
         toast(errorText(e), kind: ToastKind.error);
       }
@@ -176,6 +204,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           _stillPending = false;
         });
       }
+    });
+    ref.listen(regionProvider.select((r) => r.value), (was, now) {
+      if (was == null || now == null || was == now || !ref.read(sessionProvider).signedIn) return;
+      setState(() => _packs = null);
+      _reloadPacks(now);
     });
     final session = ref.watch(sessionProvider);
     return Scaffold(
@@ -242,8 +275,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             _error != null
                 ? ErrorView(error: _error!, onRetry: _load)
                 : const SkeletonRows(rows: 2, leading: false)
+          else if (_packs!.currency == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text("Top-ups aren't available in your country yet.", style: ui(14, color: VesmoColors.muted)),
+            )
           else
-            for (final p in _packs!) Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p)),
+            for (final p in _packs!.packs)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p, _packs!.currency!)),
           const SizedBox(height: 18),
           Text('History', style: ui(15, weight: 600)),
           const SizedBox(height: 10),
@@ -268,7 +307,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     );
   }
 
-  Widget _pack(Pack p) => Panel(
+  Widget _pack(Pack p, PackCurrency currency) => Panel(
         key: const ValueKey('pack'),
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         child: Row(children: [
@@ -284,7 +323,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
               ]),
               const SizedBox(height: 2),
-              Text(formatNaira(p.korapayKobo), style: ui(13, color: VesmoColors.muted)),
+              Text(formatMoney(p.priceMinor, currency), style: ui(13, color: VesmoColors.muted)),
             ]),
           ),
           Pressable(child: FilledButton(
@@ -298,6 +337,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       );
 
   Widget _entry(LedgerEntry e) => Padding(
+        key: ValueKey('entry-${e.id}'),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(children: [
           Expanded(
@@ -307,10 +347,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               Text(formatWhen(e.createdAt, now: ref.read(clockProvider)()), style: ui(12, color: VesmoColors.faint)),
             ]),
           ),
-          Text(
-            formatSigned(e.amount),
-            style: numberStyle(15, color: e.amount > 0 ? VesmoColors.success : VesmoColors.text),
-          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(
+              formatSigned(e.amount),
+              style: numberStyle(15, color: e.amount > 0 ? VesmoColors.success : VesmoColors.text),
+            ),
+            // What a top-up cost, in the currency it was paid in.
+            if (e.paidMinor != null && e.paidCurrency != null) ...[
+              const SizedBox(height: 2),
+              Text(formatMoney(e.paidMinor!, currencyFor(e.paidCurrency!)), style: ui(12, color: VesmoColors.faint)),
+            ],
+          ]),
         ]),
       );
 }

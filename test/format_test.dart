@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/format.dart';
 import 'package:vesmo/names.dart';
 
@@ -11,10 +12,24 @@ void main() {
     expect(formatSigned(-1302), '-V 1,302');
   });
 
-  test('formatNaira', () {
-    expect(formatNaira(300000), '₦3,000');
-    expect(formatNaira(300050), '₦3,000.50');
-    expect(formatNaira(5), '₦0.05');
+  test('formatMoney', () {
+    expect(formatMoney(815000, currencyFor('NGN')), '₦8,150');
+    expect(formatMoney(68000, currencyFor('KES')), 'KSh 680');
+    expect(formatMoney(3150, currencyFor('XOF')), 'CFA 3,150');
+    expect(formatMoney(499, currencyFor('USD')), '\$4.99');
+    expect(formatMoney(300050, currencyFor('NGN')), '₦3,000.50');
+    expect(formatMoney(5, currencyFor('NGN')), '₦0.05');
+    expect(formatMoney(-50000, currencyFor('ZAR')), '-R 500');
+  });
+
+  test('currencyFor knows the nine currencies and falls back to the code', () {
+    for (final c in ['NGN', 'KES', 'GHS', 'ZAR', 'XOF', 'XAF', 'EGP', 'TZS', 'USD']) {
+      expect(currencyFor(c).code, c);
+    }
+    expect(currencyFor('XAF').symbol, 'FCFA');
+    expect(currencyFor('XAF').digits, 0);
+    expect(currencyFor('GHS').symbol, 'GH₵');
+    expect(formatMoney(123456, currencyFor('GBP')), 'GBP 1,234.56');
   });
 
   test('formatCountdown clamps at zero', () {

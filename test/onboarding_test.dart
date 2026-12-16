@@ -10,7 +10,7 @@ const p1body = 'WhatsApp, Telegram, Google and hundreds more. Your own number st
 const p2 = 'Pick a country. The code shows up in seconds.';
 const p2body = 'See the price and how often codes arrive before you buy.';
 const p3 = 'No code? Your vCredits come back.';
-const p3body = 'Pay in naira. No code in time means an automatic refund.';
+const p3body = 'Pay with card, bank or mobile money. No code in time means an automatic refund.';
 
 /// Visible on screen (not just laid out next door by the pager).
 Finder shown(String text) => find.text(text).hitTestable();
