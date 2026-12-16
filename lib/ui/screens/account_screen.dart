@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../motion/pressable.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
+import '../../state/region.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
+import 'country_sheet.dart';
 import 'delete_account_sheet.dart';
 import '../widgets/toast.dart';
 
@@ -44,6 +46,7 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final me = session.me;
+    final region = ref.watch(regionProvider).value;
     return Scaffold(
       body: VesmoScrollView(
         title: 'Account',
@@ -83,6 +86,8 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           Panel(
             child: Column(children: [
+              _link(Icons.public_rounded, 'Country for prices', region == null ? null : countryName(region),
+                  () => showCountrySheet(context)),
               _link(Icons.support_agent_outlined, 'Help and support', 'Questions and messages', () => context.push('/help'),
                   dot: (me?.supportUnread ?? 0) > 0),
               _link(Icons.description_outlined, 'Terms', null, () => _open(context, ref, Uri.parse(termsUrl))),

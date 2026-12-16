@@ -58,6 +58,8 @@ void main() {
     await c.read(sessionProvider.notifier).signIn('ada@example.com', 'x');
     await pumpApp(t, c, location: '/account', motion: true);
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Delete account'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Delete account'));
     await t.pumpAndSettle();
     expect(find.text('Delete your account?'), findsOneWidget);

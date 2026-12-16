@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/state/connection.dart';
 import 'package:vesmo/state/onboarding.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/state/region.dart';
 import 'package:vesmo/ui/app.dart';
 import 'package:vesmo/ui/router.dart';
 import 'package:vesmo/ui/screens/checkout_sheet.dart';
@@ -36,17 +37,32 @@ class MemoryOnboardingStore implements OnboardingStore {
   Future<void> markSeen() async => value = true;
 }
 
+/// The saved "country for prices", in memory.
+class MemoryRegionStore implements RegionStore {
+  MemoryRegionStore([this.value]);
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String code) async => value = code;
+}
+
 ProviderContainer testContainer(FakeVesmoApi api,
         {MemoryTokenStore? store,
         DateTime Function()? clock,
         Future<bool> Function(Uri)? launcher,
         Future<CheckoutEnd> Function(BuildContext, Uri)? checkout,
         Stream<List<ConnectivityResult>>? connectivity,
-        OnboardingStore? onboarding}) =>
+        OnboardingStore? onboarding,
+        RegionStore? region}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
       onboardingStoreProvider.overrideWithValue(onboarding ?? MemoryOnboardingStore()),
+      // Prices in naira unless a test picks another country; the phone itself reads nothing.
+      regionStoreProvider.overrideWithValue(region ?? MemoryRegionStore('NG')),
+      regionReaderProvider.overrideWithValue(() async => const <String, String>{}),
+      localeCountryProvider.overrideWithValue(() => null),
       if (clock != null) clockProvider.overrideWithValue(clock),
       launcherProvider.overrideWithValue(launcher ?? (_) async => true),
       checkoutProvider.overrideWithValue(checkout ?? (_, _) async => CheckoutEnd.closed),
