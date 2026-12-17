@@ -104,6 +104,14 @@ void main() {
     expect(tester.widget<FilledButton>(btn).onPressed, isNotNull);
   });
 
+  testWidgets('deleteSheetPasswordHasEye', (tester) async {
+    await openDelete(tester);
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isFalse);
+  });
+
   testWidgets('activeNumberMustFinishFirst', (tester) async {
     await openDelete(tester, orders: [testOrder(status: 'ACTIVE')]);
     expect(find.textContaining('You have a number waiting for a code'), findsOneWidget);

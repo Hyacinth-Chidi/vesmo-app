@@ -46,10 +46,11 @@ class AuthPage extends StatelessWidget {
   }
 }
 
-class LabeledField extends StatelessWidget {
+class LabeledField extends StatefulWidget {
   const LabeledField({super.key, required this.label, required this.controller, this.obscure = false, this.keyboard, this.hint, this.formatters, this.autofill});
   final String label;
   final TextEditingController controller;
+  /// A password: hidden as typed, with an eye button to show it.
   final bool obscure;
   final TextInputType? keyboard;
   final String? hint;
@@ -57,20 +58,46 @@ class LabeledField extends StatelessWidget {
   final Iterable<String>? autofill;
 
   @override
+  State<LabeledField> createState() => _LabeledFieldState();
+}
+
+class _LabeledFieldState extends State<LabeledField> {
+  bool _shown = false;
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextField(
-        controller: controller,
-        obscureText: obscure,
-        keyboardType: keyboard,
-        inputFormatters: formatters,
-        autofillHints: autofill,
+        controller: widget.controller,
+        obscureText: widget.obscure && !_shown,
+        keyboardType: widget.keyboard,
+        inputFormatters: widget.formatters,
+        autofillHints: widget.autofill,
         style: ui(15),
-        decoration: InputDecoration(labelText: label, helperText: hint, helperStyle: ui(12, color: VesmoColors.faint)),
+        decoration: InputDecoration(
+          labelText: widget.label,
+          helperText: widget.hint,
+          helperStyle: ui(12, color: VesmoColors.faint),
+          suffixIcon: widget.obscure ? EyeButton(shown: _shown, onPressed: () => setState(() => _shown = !_shown)) : null,
+        ),
       ),
     );
   }
+}
+
+/// The eye on a password field: shows what was typed, or hides it again.
+class EyeButton extends StatelessWidget {
+  const EyeButton({super.key, required this.shown, required this.onPressed});
+  final bool shown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: shown ? 'Hide password' : 'Show password',
+        onPressed: onPressed,
+        icon: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: VesmoColors.muted),
+      );
 }
 
 class ErrorLine extends StatelessWidget {

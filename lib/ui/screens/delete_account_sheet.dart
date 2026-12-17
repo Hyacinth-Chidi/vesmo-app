@@ -27,6 +27,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
   final _password = TextEditingController();
   bool? _hasActive;
   bool _busy = false;
+  bool _shown = false;
   String? _error;
 
   @override
@@ -127,10 +128,13 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
         const SizedBox(height: 6),
         TextField(
           controller: _password,
-          obscureText: true,
+          obscureText: !_shown,
           autofillHints: const [AutofillHints.password],
           style: ui(15),
-          decoration: const InputDecoration(hintText: 'Password'),
+          decoration: InputDecoration(
+            hintText: 'Password',
+            suffixIcon: EyeButton(shown: _shown, onPressed: () => setState(() => _shown = !_shown)),
+          ),
         ),
         const SizedBox(height: 10),
         ErrorLine(_error),
