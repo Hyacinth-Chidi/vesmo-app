@@ -1,8 +1,12 @@
 # Vesmo Android app
 
 Flutter app for Vesmo customers: pick an app, pick a country, buy a one-time
-number with credits, and watch the code arrive. Credits are bought with
-Korapay (naira).
+number with vCredits, and watch the code arrive. vCredits are bought with
+Google Play or Korapay (in the customer's currency where Korapay collects
+it, US dollars elsewhere).
+
+**How the app works inside** (startup, state, offline copy, buying,
+payments, releasing): [`docs/how-it-works.md`](docs/how-it-works.md).
 
 Package: `com.techfamz.vesmo` · minimum Android 7.0 (API 24).
 
@@ -67,7 +71,7 @@ with floating art never "settle" with motion on: wait a fixed time instead of
 ## Local backend for a full run
 
 From the `vesmo` repo's `backend/` (see its README): `vesmo migrate`, `vesmo settings set
---fx-ngn 1500 --credit-value-ngn 5.50`, add a pack, then `vesmo serve`. With
+--credit-value-usd 0.003667 --markup-percent 30`, add a pack in the admin panel, then `vesmo serve`. With
 no SMTP configured, email verification codes are printed in the backend log.
 `vesmo credits grant --email you@example.com --credits 1000 --reason test`
 gives a test account credits. Without a 5SIM key buying a number answers
@@ -78,13 +82,13 @@ gives a test account credits. Without a 5SIM key buying a number answers
 | Path | What |
 |---|---|
 | `lib/api/` | models, `VesmoApi` interface, HTTP client (token refresh, one retry) |
-| `lib/state/` | session (sign-in, restore, refresh token in secure storage), payments, providers |
+| `lib/state/` | session (sign-in, restore, refresh token in secure storage), saved copy of the screens, connection, region, Google Play, providers |
 | `lib/ui/screens/` | Numbers (home, service, confirm), number screen, Orders, Wallet, Account, sign-in flows |
 | `lib/ui/widgets/` | SIM card, panels, form parts, `VesmoScrollView` (big titles, pull to refresh), empty states |
 | `lib/ui/motion/` | springs, `Pressable`, iPhone page transition, `VesmoSheet`, list entrance, rolling numbers, fading tabs |
 | `lib/ui/art/` | style A art: floating SIM card, brand tiles, flag coins, coins flowing into the balance coin |
 | `lib/ui/onboarding/` | the three onboarding pages and the gate that shows them once |
-| `lib/format.dart`, `lib/names.dart` | credits, naira, countdowns, dates, phone numbers, display names |
+| `lib/format.dart`, `lib/names.dart` | credits, money, countdowns, dates, phone numbers, display names |
 
 ## Motion and onboarding
 
@@ -98,4 +102,4 @@ flutter build apk --profile --target-platform android-arm64 \
   --dart-define=VESMO_API=http://127.0.0.1:8080 --dart-define=VESMO_PERF=true
 ```
 
-Not yet in the app: Google sign-in, Google Play Billing, push notifications.
+Not yet in the app: Google sign-in and push notifications.
