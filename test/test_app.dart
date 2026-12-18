@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/state/connection.dart';
 import 'package:vesmo/state/onboarding.dart';
+import 'package:vesmo/state/play_billing.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/state/region.dart';
 import 'package:vesmo/ui/app.dart';
@@ -13,6 +14,7 @@ import 'package:vesmo/ui/screens/checkout_sheet.dart';
 import 'package:vesmo/ui/theme.dart';
 
 import 'fake_api.dart';
+import 'fake_play_billing.dart';
 
 class MemoryTokenStore implements TokenStore {
   MemoryTokenStore([this.value]);
@@ -54,7 +56,8 @@ ProviderContainer testContainer(FakeVesmoApi api,
         Future<CheckoutEnd> Function(BuildContext, Uri)? checkout,
         Stream<List<ConnectivityResult>>? connectivity,
         OnboardingStore? onboarding,
-        RegionStore? region}) =>
+        RegionStore? region,
+        PlayBilling? play}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
@@ -68,6 +71,8 @@ ProviderContainer testContainer(FakeVesmoApi api,
       checkoutProvider.overrideWithValue(checkout ?? (_, _) async => CheckoutEnd.closed),
       // The phone's network readings; none unless a test sends some.
       connectivityReadingsProvider.overrideWithValue(connectivity ?? const Stream.empty()),
+      // Google Play billing: unavailable unless a test brings its own.
+      playBillingProvider.overrideWithValue(play ?? FakePlayBilling()),
     ]);
 
 /// Turns on the phone's "Remove animations" for this test, so springs jump,
