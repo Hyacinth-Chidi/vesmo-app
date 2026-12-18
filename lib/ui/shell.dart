@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../state/play_purchases.dart';
 import '../state/providers.dart';
 import 'motion/pressable.dart';
 import 'motion/springs.dart';
+import 'screens/top_up_sheet.dart';
 import 'theme.dart';
 import 'widgets/toast.dart';
 
@@ -28,6 +30,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(apiProvider).warmUp().ignore();
     // Coming back to the app refreshes the account: balance and support replies.
     _life = AppLifecycleListener(onResume: () => ref.read(sessionProvider.notifier).refreshMe().ignore());
+    // Listen to Google Play from the start, and send it any purchase left unfinished.
+    ref.read(playPurchasesProvider.notifier).start();
   }
 
   @override
@@ -47,6 +51,22 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (notice == null) return;
       showToast(context, notice);
       ref.read(sessionProvider.notifier).clearNotice();
+    });
+    // Google Play purchases settle in the background, so their news shows on whichever tab is open.
+    ref.listen(playPurchasesProvider, (_, event) {
+      switch (event) {
+        case PlayReceived(:final credits):
+          showTopUpReceived(context, credits);
+        case PlayPending():
+          showToast(context, 'Payment pending. Your vCredits arrive when Google confirms it.');
+        case PlayOtherAccount():
+          showToast(context, 'This purchase belongs to another Vesmo account. Sign in to that account to receive it.',
+              kind: ToastKind.error);
+        case PlayFailed(:final message):
+          showToast(context, message, kind: ToastKind.error);
+        case null:
+          break;
+      }
     });
     return Scaffold(
       body: shell,
