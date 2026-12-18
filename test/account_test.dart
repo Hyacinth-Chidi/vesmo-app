@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
 
@@ -29,7 +30,14 @@ void main() {
     await openAccount(tester);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Create an account'), findsOneWidget);
-    expect(find.text('Version 0.1.0'), findsOneWidget);
+  });
+
+  testWidgets('versionComesFromTheInstalledApp', (tester) async {
+    PackageInfo.setMockInitialValues(
+        appName: 'Vesmo', packageName: 'com.techfamz.vesmo', version: '3.4.5', buildNumber: '67', buildSignature: '');
+    await openAccount(tester);
+    await tester.pump();
+    expect(find.text('Version 3.4.5 (67)'), findsOneWidget);
   });
 
   testWidgets('signedInDetails', (tester) async {

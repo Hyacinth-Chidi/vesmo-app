@@ -5,4 +5,3 @@ const String apiBase = String.fromEnvironment('VESMO_API', defaultValue: 'https:
 const String supportEmail = 'support@techfamz.com';
 const String termsUrl = 'https://vesmo.techfamz.com/terms';
 const String privacyUrl = 'https://vesmo.techfamz.com/privacy';
-const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');

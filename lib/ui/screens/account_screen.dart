@@ -99,7 +99,8 @@ class AccountScreen extends ConsumerWidget {
             ]),
           ),
           const SizedBox(height: 20),
-          Center(child: Text('Version $appVersion', style: ui(12, color: VesmoColors.faint))),
+          if (ref.watch(appVersionProvider).value case final version?)
+            Center(child: Text('Version $version', style: ui(12, color: VesmoColors.faint))),
         ],
       ),
     );

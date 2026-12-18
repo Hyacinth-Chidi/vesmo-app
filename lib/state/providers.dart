@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io' show HttpClient;
 
 import 'package:http/io_client.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api/http_api.dart';
 import '../api/vesmo_api.dart';
@@ -21,6 +22,13 @@ final apiProvider = Provider<VesmoApi>(
 );
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// The installed app's version, as Google Play shows it: "1.0.0 (2)" is
+/// version 1.0.0, build 2. Both come from pubspec.yaml's `version:` line.
+final appVersionProvider = FutureProvider<String>((ref) async {
+  final info = await PackageInfo.fromPlatform();
+  return info.buildNumber.isEmpty ? info.version : '${info.version} (${info.buildNumber})';
+});
 
 /// The clock, replaceable in tests.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

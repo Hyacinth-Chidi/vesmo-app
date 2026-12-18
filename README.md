@@ -42,7 +42,10 @@ Other build-time values:
 | `--dart-define` | Default | |
 |---|---|---|
 | `VESMO_API` | `https://api.vesmo.techfamz.com` | customer API base |
-| `APP_VERSION` | `0.1.0` | shown on the Account tab |
+
+The Account tab shows the installed app's version, read from the phone, so it
+always matches `version:` in `pubspec.yaml` (for example `1.0.0 (2)`: version
+1.0.0, build 2). Raise the build number before each Play upload.
 
 Support email, terms and privacy links are constants in `lib/config.dart`.
 
