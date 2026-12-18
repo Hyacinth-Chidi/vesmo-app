@@ -8,6 +8,7 @@ import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
+import '../../state/snapshots.dart';
 import '../motion/entrance.dart';
 import '../motion/gain_chip.dart';
 import '../motion/rolling_number.dart';
@@ -39,6 +40,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Start from the copy the phone kept, so the list is there at once,
+    // offline too; _load then refreshes it.
+    final saved = ref.read(snapshotsProvider);
+    _popular = saved.services(popular: true);
+    _all = saved.services(popular: false);
+    if (ref.read(sessionProvider).signedIn) _waiting = _waitingFor(saved.orders ?? const []);
     _load();
     _loadWaiting();
     ref.listenManual(sessionProvider, (prev, next) {
@@ -55,8 +62,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     final api = ref.read(apiProvider);
+    final saved = ref.read(snapshotsProvider);
     try {
       final r = await Future.wait([api.services(popular: true), api.services()]);
+      saved
+        ..saveServices(r[0], popular: true)
+        ..saveServices(r[1], popular: false);
       if (mounted) {
         setState(() {
           _popular = r[0];
@@ -75,14 +86,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     try {
       final active = await ref.read(apiProvider).orders(activeOnly: true);
-      final m = <String, int>{};
-      for (final o in active) {
-        if (o.sms.isEmpty) m[o.service] = (m[o.service] ?? 0) + 1;
-      }
-      if (mounted) setState(() => _waiting = m);
+      if (mounted) setState(() => _waiting = _waitingFor(active));
     } catch (_) {
       // the list still works without the waiting hints
     }
+  }
+
+  /// How many numbers, per app, are still waiting for their code.
+  static Map<String, int> _waitingFor(Iterable<Order> orders) {
+    final m = <String, int>{};
+    for (final o in orders) {
+      if (o.isActive && o.sms.isEmpty) m[o.service] = (m[o.service] ?? 0) + 1;
+    }
+    return m;
   }
 
   void _onSearch(String q) {
@@ -177,6 +193,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 12),
               ..._lists(),
+              // Showing the saved list: say once there's no connection, and
+              // refresh when it comes back.
+              if (_all != null && _error != null) OfflineRetry(error: _error!, onRetry: _load),
             ],
       )),
     );
