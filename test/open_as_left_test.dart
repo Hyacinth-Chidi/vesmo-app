@@ -83,6 +83,30 @@ void main() {
     await _letToastGo(t);
   });
 
+  testWidgets('offline, a long saved list still says so and reloads by itself', (t) async {
+    // The list only builds what is near the screen: the retry must not sit
+    // at its far end.
+    final net = _network();
+    final many = [
+      for (var i = 0; i < 60; i++)
+        Service(slug: 'app$i', name: 'App $i', fromCredits: 99, inStock: true, countryCount: 3, popular: false),
+    ];
+    final api = FakeVesmoApi()
+      ..services_ = [...many, _telegram()]
+      ..errors['services'] = _offline();
+    final c = testContainer(api, connectivity: net.stream);
+    c.read(snapshotsProvider).saveServices(many, popular: false);
+    await pumpApp(t, c);
+    await t.pumpAndSettle();
+    expect(find.text('App 0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+    await _send(t, net, _none);
+    await _send(t, net, _wifi);
+    await t.pumpAndSettle();
+    expect(api.calls.where((c) => c.startsWith('services')).length, 4, reason: 'one reload of both lists');
+    await _letToastGo(t);
+  });
+
   testWidgets('offline, saved numbers waiting for a code show on home', (t) async {
     final api = FakeVesmoApi()
       ..services_ = sampleApps()

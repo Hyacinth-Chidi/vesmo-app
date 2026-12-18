@@ -127,7 +127,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final greeting = hour < 12 ? 'Good morning,' : (hour < 17 ? 'Good afternoon,' : 'Good evening,');
 
     return Scaffold(
-      body: EntranceGroup(ready: _all != null, child: VesmoScrollView(
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: EntranceGroup(ready: _all != null, child: VesmoScrollView(
         onRefresh: () async {
           await _load();
           await _loadWaiting();
@@ -193,11 +194,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 12),
               ..._lists(),
-              // Showing the saved list: say once there's no connection, and
-              // refresh when it comes back.
-              if (_all != null && _error != null) OfflineRetry(error: _error!, onRetry: _load),
             ],
-      )),
+        ))),
+        // Showing the saved list: say once there's no connection, and refresh
+        // when it comes back. It sits outside the list, which builds only
+        // what is near the screen.
+        if (_all != null && _error != null) OfflineRetry(error: _error!, onRetry: _load),
+      ]),
     );
   }
 
