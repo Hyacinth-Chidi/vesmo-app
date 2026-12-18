@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/theme.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
 import 'package:vesmo/ui/widgets/vesmo_logo.dart';
 
@@ -90,6 +92,59 @@ void main() {
     expect(currentPath(router), '/sign-in');
     expect(find.text('Who needs to text you?'), findsOneWidget, reason: 'home stays behind the sheet');
     expect(find.byType(AppBar), findsNothing);
+  });
+
+  group('support button', () {
+    Future<GoRouter> signedInHome(WidgetTester tester, {int unread = 0}) async {
+      final me = Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 1240, supportUnread: unread);
+      final api = FakeVesmoApi()
+        ..services_ = catalogue()
+        ..signIn(me);
+      final c = testContainer(api);
+      await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
+      final router = await pumpApp(tester, c);
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('signed in, it fills the right of the header and the greeting stays left', (tester) async {
+      await signedInHome(tester);
+      final button = find.byKey(const ValueKey('home-support'));
+      expect(button, findsOneWidget);
+      expect(find.bySemanticsLabel('Help and support'), findsOneWidget);
+      final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(tester.getRect(button).right, greaterThan(width - 30), reason: 'sits at the right edge, inside the page margin');
+      expect(tester.getRect(find.text('Ada')).left, lessThan(width / 2), reason: 'the avatar and greeting stay on the left');
+      expect(find.byKey(const ValueKey('sign-in-ring')), findsNothing);
+    });
+
+    testWidgets('it opens Help', (tester) async {
+      final router = await signedInHome(tester);
+      await tester.tap(find.byKey(const ValueKey('home-support')));
+      await tester.pumpAndSettle();
+      expect(currentPath(router), '/help');
+    });
+
+    testWidgets('a red dot shows only while a support reply is unread', (tester) async {
+      await signedInHome(tester, unread: 1);
+      final dot = find.byKey(const ValueKey('home-support-dot'));
+      expect(dot, findsOneWidget);
+      final colour = (tester.widget<Container>(dot).decoration! as BoxDecoration).color;
+      expect(colour, VesmoColors.danger, reason: 'the owner asked for no green');
+      expect(find.bySemanticsLabel('Help and support, new reply'), findsOneWidget);
+    });
+
+    testWidgets('no dot when everything is read', (tester) async {
+      await signedInHome(tester);
+      expect(find.byKey(const ValueKey('home-support-dot')), findsNothing);
+    });
+
+    testWidgets('signed out, the corner keeps the sign-in ring and no support button', (tester) async {
+      await pumpApp(tester, testContainer(FakeVesmoApi()..services_ = catalogue()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-support')), findsNothing);
+      expect(find.byKey(const ValueKey('sign-in-ring')), findsOneWidget);
+    });
   });
 
   testWidgets('an empty catalogue says so instead of a blank screen', (tester) async {

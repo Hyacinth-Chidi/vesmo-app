@@ -148,6 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ] else
                   const VesmoLogo(),
                 const Spacer(),
+                if (me != null) _SupportButton(unread: me.supportUnread > 0),
                 if (!session.signedIn) const _SignInRing(),
               ]),
               if (me != null) ...[
@@ -270,6 +271,51 @@ class _SignInRing extends StatelessWidget {
                 decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF121212)),
                 child: const Icon(Icons.person_outline_rounded, size: 21, color: VesmoColors.text),
               ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Signed in: a round button in the header's right corner that opens Help,
+/// with a red dot while a support reply is unread.
+class _SupportButton extends StatelessWidget {
+  const _SupportButton({required this.unread});
+  final bool unread;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: unread ? 'Help and support, new reply' : 'Help and support',
+        excludeSemantics: true,
+        child: Pressable(
+          scale: .9,
+          child: InkWell(
+            key: const ValueKey('home-support'),
+            customBorder: const CircleBorder(),
+            onTap: () => context.push('/help'),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: VesmoColors.panel, border: Border.all(color: VesmoColors.line)),
+              child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                const Icon(Icons.chat_bubble_outline_rounded, size: 19, color: VesmoColors.text),
+                if (unread)
+                  Positioned(
+                    top: 7,
+                    right: 8,
+                    child: Container(
+                      key: const ValueKey('home-support-dot'),
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: VesmoColors.danger,
+                        border: Border.all(color: VesmoColors.panel, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ]),
             ),
           ),
         ),
