@@ -39,6 +39,9 @@ class ErrorView extends ConsumerStatefulWidget {
   ConsumerState<ErrorView> createState() => _ErrorViewState();
 }
 
+/// Whether [error] is the app failing to reach Vesmo for want of a connection.
+bool isOffline(Object? error) => error is ApiException && error.code == 'network';
+
 /// The offline rules [ErrorView] and [OfflineRetry] share. With no
 /// connection, say so in a toast (unless an automatic retry has just failed,
 /// when the customer already knows), then retry when the connection comes
@@ -48,7 +51,7 @@ mixin _RetriesWhenOnline<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   VoidCallback get onRetry;
   Timer? _timer;
 
-  bool get _offline => error is ApiException && (error as ApiException).code == 'network';
+  bool get _offline => isOffline(error);
 
   @override
   void initState() {

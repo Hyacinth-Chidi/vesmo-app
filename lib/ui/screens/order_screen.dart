@@ -11,6 +11,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../../state/snapshots.dart';
 import '../motion/pop_in.dart';
 import '../motion/springs.dart';
 import '../theme.dart';
@@ -48,6 +49,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _life = AppLifecycleListener(onResume: _refresh);
+    // Start from the copy the phone kept: the number and its last code show
+    // at once, offline too; _refresh then brings it up to date.
+    final saved = ref.read(snapshotsProvider).order(widget.id);
+    if (saved != null) {
+      _order = saved;
+      _noteCode(saved);
+    }
     _refresh();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (_order?.isActive ?? false)) setState(() {});
@@ -63,10 +71,21 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
     super.dispose();
   }
 
+  /// The signed-in account, to tell whether an answer still belongs to it.
+  String? get _account => ref.read(sessionProvider).me?.id;
+
+  /// Saves [o] as the phone's copy, unless the account that asked for it has
+  /// since signed out (or been replaced): it mustn't land in the next one's.
+  void _keep(Order o, String? account) {
+    if (_account == account) ref.read(snapshotsProvider).saveOrder(o);
+  }
+
   Future<void> _refresh() async {
+    final account = _account;
     try {
       final o = await ref.read(apiProvider).order(widget.id);
       if (!mounted) return;
+      _keep(o, account);
       _noteCode(o);
       setState(() {
         _order = o;
@@ -76,6 +95,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e);
+      if (_order != null && isOffline(e)) {
+        // Showing the saved copy offline: OfflineRetry retries when the
+        // connection comes back, instead of asking every 3 seconds.
+        _poll?.cancel();
+        return;
+      }
       _schedule();
     }
   }
@@ -96,7 +121,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
     if (!reduceMotion(context)) _bump.animateWith(SpringSimulation(VesmoSprings.bump, 0, 0, 7));
   }
 
-  void _adopt(Order o) {
+  void _adopt(Order o, String? account) {
+    _keep(o, account);
     _noteCode(o);
     setState(() => _order = o);
     _schedule();
@@ -104,9 +130,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
   }
 
   Future<void> _act(Future<Order> Function() call) async {
+    final account = _account;
     setState(() => _busy = true);
     try {
-      _adopt(await call());
+      _adopt(await call(), account);
     } catch (e) {
       if (mounted) {
         showToast(context, errorText(e), kind: ToastKind.error);
@@ -164,7 +191,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
           ? (_error != null
                 ? ErrorView(error: _error!, onRetry: _refresh)
                 : const _OrderSkeleton())
-          : _body(o),
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: _body(o)),
+              // Showing the saved copy: say once there's no connection, and
+              // refresh when it comes back. Outside the list, which builds
+              // only what is near the screen.
+              if (_error != null) OfflineRetry(error: _error!, onRetry: _refresh),
+            ]),
     );
   }
 

@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+// Riverpod's AsyncError would quietly take the place of dart:async's, which
+// the ParallelWaitError below holds; hidden, so that catch can match.
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../../state/snapshots.dart';
 import '../motion/entrance.dart';
 import '../art/empty_art.dart';
 import '../widgets/empty_state.dart';
@@ -43,7 +46,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   void initState() {
     super.initState();
-    if (ref.read(sessionProvider).signedIn) _load();
+    if (ref.read(sessionProvider).signedIn) {
+      _seed();
+      _load();
+    }
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (_active?.isNotEmpty ?? false)) setState(() {});
     });
@@ -55,14 +61,28 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     super.dispose();
   }
 
+  /// Starts from the numbers the phone kept, so they show at once, offline
+  /// too; _load then brings them up to date.
+  void _seed() {
+    final saved = ref.read(snapshotsProvider).orders;
+    if (saved == null) return;
+    _active = saved.where((o) => o.isActive).toList();
+    _history = saved.where((o) => !o.isActive).take(50).toList();
+  }
+
   Future<void> _load() async {
     final api = ref.read(apiProvider);
+    final account = ref.read(sessionProvider).me?.id;
     try {
       final (active, all) = await (api.orders(activeOnly: true), api.orders()).wait;
-      if (!mounted) return;
+      // An answer for an account that has since signed out (or been replaced)
+      // is dropped: it mustn't show, or be saved, for the next one.
+      if (!mounted || ref.read(sessionProvider).me?.id != account) return;
+      final history = all.where((o) => !o.isActive).take(50).toList();
+      ref.read(snapshotsProvider).saveOrders([...active, ...history]);
       setState(() {
         _active = active;
-        _history = all.where((o) => !o.isActive).take(50).toList();
+        _history = history;
         _error = null;
       });
     } on ParallelWaitError<(List<Order>?, List<Order>?), (AsyncError?, AsyncError?)> catch (e) {
@@ -83,7 +103,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     });
     final signedIn = ref.watch(sessionProvider.select((s) => s.signedIn));
     return Scaffold(
-      body: EntranceGroup(ready: _history != null, child: !signedIn ? _guest(context) : _signedIn()),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: EntranceGroup(ready: _history != null, child: !signedIn ? _guest(context) : _signedIn())),
+        // Showing the saved numbers: say once there's no connection, and
+        // refresh when it comes back. Outside the list, which builds only
+        // what is near the screen.
+        if (signedIn && _history != null && _error != null) OfflineRetry(error: _error!, onRetry: _load),
+      ]),
     );
   }
 
