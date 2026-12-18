@@ -167,35 +167,57 @@ const knownCurrencies = <String, PackCurrency>{
 PackCurrency currencyFor(String code) => knownCurrencies[code] ?? PackCurrency(code: code, symbol: code, digits: 2);
 
 class Pack {
-  Pack({required this.id, required this.name, required this.credits, required this.badge, required this.priceMinor});
+  Pack({required this.id, required this.name, required this.credits, required this.badge, required this.priceMinor, this.playProductId});
   factory Pack.fromJson(Map<String, dynamic> j) => Pack(
         id: (j['id'] as num).toInt(),
         name: j['name'] as String,
         credits: (j['credits'] as num).toInt(),
         badge: j['badge'] as String? ?? '',
-        priceMinor: (j['price_minor'] as num).toInt(),
+        priceMinor: _in(j['price_minor']),
+        playProductId: (j['play'] as Map<String, dynamic>?)?['product_id'] as String?,
       );
   final int id;
   final String name;
   final int credits;
   final String badge;
 
-  /// The price in the list's currency, in its smallest unit (kobo, cents…).
-  final int priceMinor;
+  /// The Korapay price in the list's currency, in its smallest unit (kobo,
+  /// cents…). Null when the pack is sold only on Google Play here.
+  final int? priceMinor;
+
+  /// The pack's Google Play product; null when it isn't sold on Google Play.
+  final String? playProductId;
 }
 
 /// The packs on sale in one country. No [currency] means no top-ups there.
 class PackList {
-  PackList({required this.currency, required this.packs});
+  PackList({required this.currency, required this.packs, this.korapayInApp = true, this.korapayFeeOnTop = false});
   factory PackList.fromJson(Map<String, dynamic> j) {
     final c = j['currency'] as Map<String, dynamic>?;
     return PackList(
       currency: c == null ? null : PackCurrency.fromJson(c),
       packs: [for (final p in (j['packs'] as List? ?? const [])) Pack.fromJson(p as Map<String, dynamic>)],
+      korapayInApp: j['korapay_in_app'] as bool? ?? true,
+      korapayFeeOnTop: j['korapay_fee_on_top'] as bool? ?? false,
     );
   }
   final PackCurrency? currency;
   final List<Pack> packs;
+
+  /// False when the owner has switched Korapay off in the app.
+  final bool korapayInApp;
+
+  /// True when Korapay adds its fee on top of the pack price at checkout.
+  final bool korapayFeeOnTop;
+}
+
+/// What POST /v1/payments/play answers: the payment and the new balance.
+class PlayResult {
+  PlayResult({required this.payment, required this.balance});
+  factory PlayResult.fromJson(Map<String, dynamic> j) =>
+      PlayResult(payment: Payment.fromJson(j), balance: (j['balance'] as num).toInt());
+  final Payment payment;
+  final int balance;
 }
 
 class Payment {

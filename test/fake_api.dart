@@ -31,6 +31,11 @@ class FakeVesmoApi implements VesmoApi {
   Payment? started;
   List<Payment> checkReplies = [];
 
+  /// What submitPlay answers, or throws when [playError] is set.
+  PlayResult? playResult;
+  Object? playError;
+  final playCalls = <(String, String)>[];
+
   /// Errors to throw, per method name, consumed in order.
   final Map<String, List<Object>> errors = {};
 
@@ -176,6 +181,14 @@ class FakeVesmoApi implements VesmoApi {
   @override
   Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor}) =>
       _do('startKorapay($packId, $currency, $amountMinor)', () => started!);
+  @override
+  Future<PlayResult> submitPlay(String productId, String purchaseToken) {
+    playCalls.add((productId, purchaseToken));
+    return _do('submitPlay($productId)', () {
+      if (playError != null) throw playError!;
+      return playResult!;
+    });
+  }
   @override
   Future<Payment> payment(String id) => _do('payment($id)', () => started!);
   @override

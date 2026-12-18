@@ -253,7 +253,7 @@ void main() {
   test('packs asks for the customer country and reads its currency', () async {
     final api = HttpVesmoApi(MockClient((req) async {
       expect(req.url.path, '/v1/packs');
-      expect(req.url.queryParameters, {'country': 'KE'});
+      expect(req.url.queryParameters, {'country': 'KE', 'play': '1'});
       return json({
         'currency': {'code': 'KES', 'symbol': 'KSh', 'digits': 2},
         'packs': [
@@ -267,11 +267,14 @@ void main() {
     expect(l.currency!.digits, 2);
     expect(l.packs.single.credits, 500);
     expect(l.packs.single.priceMinor, 68000);
+    expect(l.packs.single.playProductId, isNull);
+    expect(l.korapayInApp, isTrue);
+    expect(l.korapayFeeOnTop, isFalse);
   });
 
   test('other countries are asked for as ZZ; no currency means no top-ups', () async {
     final api = HttpVesmoApi(MockClient((req) async {
-      expect(req.url.queryParameters, {'country': 'ZZ'});
+      expect(req.url.queryParameters, {'country': 'ZZ', 'play': '1'});
       return json({'currency': null, 'packs': <Object>[]});
     }), 'http://api.test', saveRefresh: (_) async {});
     final l = await api.packs(country: 'OTHER');
@@ -293,6 +296,44 @@ void main() {
     await api.login('a@x.com', 'password123');
     final p = await api.startKorapay(1, currency: 'KES', amountMinor: 68000);
     expect(p.checkoutUrl, 'https://checkout.korapay.com/VSM1');
+  });
+
+  test('packs asks for Google Play packs', () async {
+    final api = HttpVesmoApi(MockClient((req) async {
+      expect(req.url.queryParameters['play'], '1');
+      return json({
+        'currency': {'code': 'NGN', 'symbol': '₦', 'digits': 2},
+        'korapay_in_app': false,
+        'korapay_fee_on_top': true,
+        'packs': [
+          {'id': 3, 'name': 'Max', 'credits': 330, 'badge': '', 'price_minor': null, 'play': {'product_id': 'pack_330'}},
+        ],
+      });
+    }), 'http://api.test', saveRefresh: (_) async {});
+    final l = await api.packs(country: 'NG');
+    expect(l.packs.single.priceMinor, isNull);
+    expect(l.packs.single.playProductId, 'pack_330');
+    expect(l.korapayInApp, isFalse);
+    expect(l.korapayFeeOnTop, isTrue);
+  });
+
+  test('submitPlay posts the token and reads the balance', () async {
+    final api = HttpVesmoApi(MockClient((req) async {
+      if (req.url.path == '/v1/auth/login') return json(tokens('a1', 'r1'));
+      expect(req.method, 'POST');
+      expect(req.url.path, '/v1/payments/play');
+      expect(req.headers['authorization'], 'Bearer a1');
+      expect(jsonDecode(req.body), {'product_id': 'pack_330', 'purchase_token': 'tok'});
+      return json({
+        'payment_id': 'p9', 'reference': 'VSM9', 'provider': 'play', 'status': 'succeeded', 'credits_granted': 330,
+        'created_at': '2026-12-18T12:00:00Z', 'balance': 1570,
+      });
+    }), 'http://api.test', saveRefresh: (_) async {});
+    await api.login('a@x.com', 'password123');
+    final r = await api.submitPlay('pack_330', 'tok');
+    expect(r.balance, 1570);
+    expect(r.payment.status, 'succeeded');
+    expect(r.payment.creditsGranted, 330);
   });
 
   test('ledger reads what a top-up cost', () async {

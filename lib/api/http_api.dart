@@ -255,12 +255,18 @@ class HttpVesmoApi implements VesmoApi {
   @override
   Future<PackList> packs({required String country}) async =>
       // "OTHER" isn't a country; the server prices anything it doesn't sell in locally in US dollars.
-      PackList.fromJson(_obj(await _call('GET', '/v1/packs', query: {'country': country == 'OTHER' ? 'ZZ' : country})));
+      // play=1 adds the packs sold only on Google Play and whether Korapay is on in the app.
+      PackList.fromJson(_obj(await _call('GET', '/v1/packs', query: {'country': country == 'OTHER' ? 'ZZ' : country, 'play': '1'})));
 
   @override
   Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor}) async =>
       Payment.fromJson(_obj(await _call('POST', '/v1/payments/korapay',
           body: {'pack_id': packId, 'currency': currency, 'amount_minor': amountMinor}, auth: true)));
+
+  @override
+  Future<PlayResult> submitPlay(String productId, String purchaseToken) async =>
+      PlayResult.fromJson(_obj(await _call('POST', '/v1/payments/play',
+          body: {'product_id': productId, 'purchase_token': purchaseToken}, auth: true)));
 
   @override
   Future<Payment> payment(String id) async => Payment.fromJson(_obj(await _call('GET', '/v1/payments/${Uri.encodeComponent(id)}', auth: true)));

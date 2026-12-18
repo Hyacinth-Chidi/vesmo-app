@@ -65,6 +65,9 @@ abstract class VesmoApi {
 
   /// Starts a Korapay payment at the price the customer saw.
   Future<Payment> startKorapay(int packId, {required String currency, required int amountMinor});
+
+  /// Sends a Google Play purchase to be verified and credited.
+  Future<PlayResult> submitPlay(String productId, String purchaseToken);
   Future<Payment> payment(String id);
   Future<Payment> checkPayment(String id);
 }

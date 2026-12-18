@@ -130,7 +130,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final toast = toaster(context);
     setState(() => _buying = p.id);
     try {
-      final pay = await ref.read(apiProvider).startKorapay(p.id, currency: currency.code, amountMinor: p.priceMinor);
+      final pay = await ref.read(apiProvider).startKorapay(p.id, currency: currency.code, amountMinor: p.priceMinor!);
       ref.read(pendingPaymentProvider.notifier).set(pay);
       if (mounted) setState(() => _stillPending = false);
       final url = pay.checkoutUrl;
@@ -281,7 +281,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               child: Text("Top-ups aren't available in your country yet.", style: ui(14, color: VesmoColors.muted)),
             )
           else
-            for (final p in _packs!.packs)
+            // Packs sold only on Google Play wait for the Google Play button.
+            for (final p in _packs!.packs.where((p) => p.priceMinor != null))
               Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p, _packs!.currency!)),
           const SizedBox(height: 18),
           Text('History', style: ui(15, weight: 600)),
@@ -323,7 +324,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
               ]),
               const SizedBox(height: 2),
-              Text(formatMoney(p.priceMinor, currency), style: ui(13, color: VesmoColors.muted)),
+              Text(formatMoney(p.priceMinor!, currency), style: ui(13, color: VesmoColors.muted)),
             ]),
           ),
           Pressable(child: FilledButton(
