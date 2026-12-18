@@ -221,7 +221,7 @@ class _TabBarState extends State<_TabBar> with SingleTickerProviderStateMixin {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: VesmoColors.success,
+              color: VesmoColors.danger,
               border: Border.all(color: const Color(0xFF1A1A1A), width: 1.5),
             ),
           ),

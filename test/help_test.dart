@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/theme.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -36,6 +37,7 @@ void main() {
     expect(find.text('Waiting for us'), findsOneWidget);
     expect(find.byKey(const ValueKey('unread-t1')), findsOneWidget);
     expect(find.byKey(const ValueKey('unread-t2')), findsNothing);
+    expect(_colour(tester, 'unread-t1'), VesmoColors.danger, reason: 'unread markers are red, never green');
     expect(find.widgetWithText(FilledButton, 'Message support'), findsOneWidget);
   });
 
@@ -103,5 +105,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('support-dot')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-tab-dot')), findsOneWidget);
+    expect(_colour(tester, 'support-dot'), VesmoColors.danger, reason: 'unread markers are red, never green');
+    expect(_colour(tester, 'account-tab-dot'), VesmoColors.danger);
   });
 }
+
+Color? _colour(WidgetTester tester, String key) =>
+    (tester.widget<Container>(find.byKey(ValueKey(key))).decoration! as BoxDecoration).color;

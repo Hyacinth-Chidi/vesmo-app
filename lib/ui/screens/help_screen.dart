@@ -181,7 +181,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
               key: ValueKey('unread-${t.id}'),
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: VesmoColors.success),
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: VesmoColors.danger),
             ),
             const SizedBox(width: 10),
           ],

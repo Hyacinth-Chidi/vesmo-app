@@ -118,7 +118,7 @@ class AccountScreen extends ConsumerWidget {
               width: 8,
               height: 8,
               margin: const EdgeInsets.only(right: 8),
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: VesmoColors.success),
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: VesmoColors.danger),
             ),
           const Icon(Icons.chevron_right_rounded, color: VesmoColors.faint),
         ]),
