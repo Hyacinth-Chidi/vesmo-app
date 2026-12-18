@@ -83,7 +83,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: _TabBar(
                 index: shell.currentIndex,
                 supportDot: supportDot,
-                onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                onTap: (i) {
+                  // Every visit to the wallet sends Google Play any purchase left unfinished.
+                  if (i == _walletTab && i != shell.currentIndex) ref.read(playPurchasesProvider.notifier).restore().ignore();
+                  shell.goBranch(i, initialLocation: i == shell.currentIndex);
+                },
               ),
             ),
           ),
@@ -99,6 +103,7 @@ const _tabs = [
   ('Wallet', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet),
   ('Account', Icons.person_outline, Icons.person),
 ];
+final _walletTab = _tabs.indexWhere((t) => t.$1 == 'Wallet');
 
 /// The floating pill menu. The open tab grows into a dark capsule with its
 /// name. Switching moves room only between the tab you leave and the tab you

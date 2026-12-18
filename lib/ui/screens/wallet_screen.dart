@@ -6,6 +6,8 @@ import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
+import '../../state/play_billing.dart';
+import '../../state/play_purchases.dart';
 import '../../state/providers.dart';
 import '../../state/region.dart';
 import '../motion/entrance.dart';
@@ -21,6 +23,7 @@ import '../widgets/v_coin.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/toast.dart';
 import 'checkout_sheet.dart';
+import 'pay_with_sheet.dart';
 
 const _kindWords = {
   'topup': 'vCredits bought',
@@ -31,7 +34,7 @@ const _kindWords = {
   'adjustment': 'Adjustment',
 };
 
-/// The Wallet tab: balance, credit packs paid with Korapay, and credit history.
+/// The Wallet tab: balance, credit packs paid with Google Play or Korapay, and credit history.
 class WalletScreen extends ConsumerStatefulWidget {
   const WalletScreen({super.key});
   @override
@@ -40,6 +43,10 @@ class WalletScreen extends ConsumerStatefulWidget {
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   PackList? _packs;
+
+  /// Google's details for the packs sold on Google Play, by product ID.
+  /// Empty when Google Play billing doesn't work on this phone.
+  Map<String, PlayProduct> _products = const {};
   List<LedgerEntry>? _ledger;
   Object? _error;
   int? _buying;
@@ -63,12 +70,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Future<void> _load() async {
     final api = ref.read(apiProvider);
+    // A Google Play purchase left unfinished (the app closed, the network
+    // dropped) is sent to the server again on every visit.
+    ref.read(playPurchasesProvider.notifier).restore().ignore();
     try {
       final country = await ref.read(regionProvider.future);
       final (packs, ledger) = await (api.packs(country: country), api.ledger()).wait;
+      final products = await _playProducts(packs);
       if (!mounted) return;
       setState(() {
         _packs = packs;
+        _products = products;
         _ledger = ledger;
         _error = null;
       });
@@ -85,14 +97,68 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     try {
       final String country = newCountry ?? await ref.read(regionProvider.future);
       final p = await ref.read(apiProvider).packs(country: country);
+      final products = await _playProducts(p);
       if (mounted) {
         setState(() {
           _packs = p;
+          _products = products;
           _error = null;
         });
       }
     } catch (e) {
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Google's details for [list]'s Google Play products, when billing works here.
+  Future<Map<String, PlayProduct>> _playProducts(PackList list) async {
+    final ids = {for (final p in list.packs) ?p.playProductId};
+    if (ids.isEmpty) return const {};
+    final billing = ref.read(playBillingProvider);
+    Future<Map<String, PlayProduct>> ask() async =>
+        await billing.available() ? await billing.products(ids) : const <String, PlayProduct>{};
+    try {
+      return await ask().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return const {}; // Google Play isn't answering: Korapay only, for now.
+    }
+  }
+
+  /// Korapay can take [p] here: it's on in the app and the pack has a price in the list's currency.
+  bool _korapayFor(Pack p) => _packs!.korapayInApp && p.priceMinor != null && _packs!.currency != null;
+
+  /// Google Play can sell [p] here: Google knows its product.
+  PlayProduct? _playFor(Pack p) => p.playProductId == null ? null : _products[p.playProductId];
+
+  String _korapayPrice(Pack p) => formatMoney(p.priceMinor!, _packs!.currency!);
+
+  /// Both ways to pay: ask which. One: use it.
+  Future<void> _tap(Pack p) async {
+    final play = _playFor(p);
+    final korapay = _korapayFor(p);
+    if (play != null && korapay) {
+      final method = await showPayWithSheet(context,
+          credits: p.credits,
+          playPrice: play.price,
+          korapayPrice: _packs!.korapayFeeOnTop ? '${_korapayPrice(p)} + fee' : _korapayPrice(p));
+      if (!mounted) return;
+      if (method == PayMethod.googlePlay) await _buyOnPlay(p, play);
+      if (method == PayMethod.korapay) await _buy(p);
+    } else if (play != null) {
+      await _buyOnPlay(p, play);
+    } else if (korapay) {
+      await _buy(p);
+    }
+  }
+
+  /// Opens Google's checkout. No email check: Google has the buyer's account.
+  /// What happens next arrives from Google Play and shows on any screen.
+  Future<void> _buyOnPlay(Pack p, PlayProduct product) async {
+    setState(() => _buying = p.id);
+    try {
+      await ref.read(playPurchasesProvider.notifier).buy(product);
+    } finally {
+      if (mounted) setState(() => _buying = null);
     }
   }
 
@@ -275,15 +341,20 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             _error != null
                 ? ErrorView(error: _error!, onRetry: _load)
                 : const SkeletonRows(rows: 2, leading: false)
-          else if (_packs!.currency == null)
+          else if (_packs!.currency == null && !_packs!.packs.any((p) => _playFor(p) != null))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text("Top-ups aren't available in your country yet.", style: ui(14, color: VesmoColors.muted)),
             )
-          else
-            // Packs sold only on Google Play wait for the Google Play button.
-            for (final p in _packs!.packs.where((p) => p.priceMinor != null))
-              Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p, _packs!.currency!)),
+          else ...[
+            for (final p in _packs!.packs) Padding(padding: const EdgeInsets.only(bottom: 8), child: _pack(p)),
+            // Korapay's fee depends on how the customer pays, so it can only be named, not priced, here.
+            if (_packs!.korapayFeeOnTop && _packs!.packs.any(_korapayFor))
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 6),
+                child: Text('Korapay adds its fee at checkout.', style: ui(12.5, color: VesmoColors.muted)),
+              ),
+          ],
           const SizedBox(height: 18),
           Text('History', style: ui(15, weight: 600)),
           const SizedBox(height: 10),
@@ -308,7 +379,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     );
   }
 
-  Widget _pack(Pack p, PackCurrency currency) => Panel(
+  Widget _pack(Pack p) {
+    final play = _playFor(p);
+    final korapay = _korapayFor(p);
+    // Korapay's price, else Google's.
+    final price = korapay ? _korapayPrice(p) : play?.price;
+    return Panel(
         key: const ValueKey('pack'),
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         child: Row(children: [
@@ -324,18 +400,19 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
               ]),
               const SizedBox(height: 2),
-              Text(formatMoney(p.priceMinor!, currency), style: ui(13, color: VesmoColors.muted)),
+              Text(price ?? 'Not available right now', style: ui(13, color: VesmoColors.muted)),
             ]),
           ),
           Pressable(child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(84, 42)),
-            onPressed: _buying != null ? null : () => _buy(p),
+            onPressed: _buying != null || price == null ? null : () => _tap(p),
             child: _buying == p.id
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('Buy'),
           )),
         ]),
       );
+  }
 
   Widget _entry(LedgerEntry e) => Padding(
         key: ValueKey('entry-${e.id}'),

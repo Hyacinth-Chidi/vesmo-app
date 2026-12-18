@@ -2,13 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
+import 'package:vesmo/state/play_billing.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/state/region.dart';
 import 'package:vesmo/ui/screens/checkout_sheet.dart';
+import 'package:vesmo/ui/screens/pay_with_sheet.dart';
 import 'package:vesmo/ui/art/coin_flow.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
+import 'fake_play_billing.dart';
 import 'test_app.dart';
 
 final t0 = DateTime(2026, 12, 10, 12);
@@ -48,8 +51,23 @@ PackList kenyan() => PackList(currency: currencyFor('KES'), packs: [
 /// The container behind the last [openWallet], for tests that change the country.
 late ProviderContainer walletContainer;
 
+/// Pack 1 (500 V) is also sold on Google Play as pack_1. [starterPrice] null: Google Play only.
+List<Pack> playPacks({int? starterPrice = 300000}) => [
+      Pack(id: 1, name: 'Starter', credits: 500, badge: '', priceMinor: starterPrice, playProductId: 'pack_1'),
+      Pack(id: 2, name: 'Plus', credits: 2000, badge: 'Best value', priceMinor: 1100000),
+    ];
+
+/// Google Play on the phone; it prices pack_1 at ₦8,200 unless [knowsPack] is false.
+FakePlayBilling googlePlay({bool available = true, bool knowsPack = true}) => FakePlayBilling(
+      isAvailable: available,
+      products: knowsPack ? {'pack_1': PlayProduct(id: 'pack_1', price: '₦8,200')} : {},
+    );
+
+Finder inSheet(Finder f) => find.descendant(of: find.byType(PayWithSheet), matching: f);
+
 Future<(FakeVesmoApi, Opened)> openWallet(WidgetTester tester,
-    {bool verified = true, List<LedgerEntry> ledger = const [], String region = 'NG', void Function(FakeVesmoApi)? setup}) async {
+    {bool verified = true, List<LedgerEntry> ledger = const [], String region = 'NG', void Function(FakeVesmoApi)? setup,
+    FakePlayBilling? play}) async {
   tester.view.physicalSize = const Size(1236, 2745);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -60,7 +78,8 @@ Future<(FakeVesmoApi, Opened)> openWallet(WidgetTester tester,
     ..started = pay('pending');
   setup?.call(a);
   final opened = Opened();
-  final c = walletContainer = testContainer(a, launcher: opened.call, checkout: opened.checkout, region: MemoryRegionStore(region));
+  final c = walletContainer =
+      testContainer(a, launcher: opened.call, checkout: opened.checkout, region: MemoryRegionStore(region), play: play);
   await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
   await pumpApp(tester, c, location: '/wallet');
   await tester.pump();
@@ -243,5 +262,146 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isTrue);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('Google Play and Korapay', () {
+    testWidgets('both methods open the Pay with sheet', (tester) async {
+      final play = googlePlay();
+      final (a, opened) = await openWallet(tester, play: play, setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('500 vCredits')), findsOneWidget);
+      for (final t in ['Google Play', 'Saved cards and Google Play balance', '₦8,200', 'Korapay',
+          'Card, bank transfer or mobile money', '₦3,000']) {
+        expect(inSheet(find.text(t)), findsOneWidget, reason: t);
+      }
+      await tester.tap(inSheet(find.text('Google Play')));
+      await tester.pumpAndSettle();
+      expect(play.bought, [('pack_1', 'u1')]);
+      expect(a.calls.where((c) => c.startsWith('startKorapay')), isEmpty);
+      expect(opened.urls, isEmpty);
+    });
+
+    testWidgets('choosing Korapay in the sheet opens the Korapay checkout', (tester) async {
+      final play = googlePlay();
+      final (a, opened) = await openWallet(tester, play: play, setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('Korapay')));
+      await tester.pumpAndSettle();
+      expect(a.calls, contains('startKorapay(1, NGN, 300000)'));
+      expect(opened.urls, [Uri.parse('https://checkout.korapay.com/VSM1')]);
+      expect(play.bought, isEmpty);
+    });
+
+    testWidgets('with the fee on top, Korapay says so before paying', (tester) async {
+      await openWallet(tester, play: googlePlay(), setup: (a) {
+        a.packsFor['NG'] = PackList(currency: currencyFor('NGN'), packs: playPacks(), korapayFeeOnTop: true);
+      });
+      expect(find.text('Korapay adds its fee at checkout.'), findsOneWidget);
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('₦3,000 + fee')), findsOneWidget);
+    });
+
+    testWidgets('without the fee on top there is no fee note', (tester) async {
+      await openWallet(tester, play: googlePlay(), setup: (a) => a.packs_ = playPacks());
+      expect(find.text('Korapay adds its fee at checkout.'), findsNothing);
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('₦3,000')), findsOneWidget);
+      expect(inSheet(find.textContaining('+ fee')), findsNothing);
+    });
+
+    testWidgets('only Korapay goes straight to Korapay', (tester) async {
+      final play = googlePlay(knowsPack: false);
+      final (a, opened) = await openWallet(tester, play: play, setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayWithSheet), findsNothing);
+      expect(a.calls, contains('startKorapay(1, NGN, 300000)'));
+      expect(opened.urls, [Uri.parse('https://checkout.korapay.com/VSM1')]);
+    });
+
+    testWidgets('only Google Play goes straight to Google Play', (tester) async {
+      final play = googlePlay();
+      await openWallet(tester, play: play, setup: (a) {
+        a.packsFor['NG'] =
+            PackList(currency: currencyFor('NGN'), packs: playPacks(), korapayInApp: false, korapayFeeOnTop: true);
+      });
+      expect(find.text('Korapay adds its fee at checkout.'), findsNothing);
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayWithSheet), findsNothing);
+      expect(play.bought, hasLength(1));
+    });
+
+    testWidgets("a Google Play only pack shows Google's price", (tester) async {
+      await openWallet(tester, play: googlePlay(), setup: (a) => a.packs_ = playPacks(starterPrice: null));
+      expect(find.text('₦8,200'), findsOneWidget);
+    });
+
+    testWidgets('no way to pay shows Not available right now', (tester) async {
+      final play = googlePlay(knowsPack: false);
+      final (a, _) = await openWallet(tester, play: play, setup: (a) => a.packs_ = playPacks(starterPrice: null));
+      expect(find.text('Not available right now'), findsOneWidget);
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayWithSheet), findsNothing);
+      expect(play.bought, isEmpty);
+      expect(a.calls.where((c) => c.startsWith('startKorapay')), isEmpty);
+    });
+
+    testWidgets('Google Play needs no email check', (tester) async {
+      final play = googlePlay();
+      final (a, _) = await openWallet(tester, verified: false, play: play, setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('Google Play')));
+      await tester.pumpAndSettle();
+      expect(play.bought, hasLength(1));
+      expect(find.text('Verify your email to buy vCredits'), findsNothing);
+
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('Korapay')));
+      await tester.pumpAndSettle();
+      expect(find.text('Verify your email to buy vCredits'), findsOneWidget);
+      expect(a.calls.where((c) => c.startsWith('startKorapay')), isEmpty);
+    });
+
+    testWidgets('billing unavailable hides Google Play', (tester) async {
+      final play = googlePlay(available: false);
+      final (a, _) = await openWallet(tester, play: play, setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PayWithSheet), findsNothing);
+      expect(a.calls, contains('startKorapay(1, NGN, 300000)'));
+      expect(play.bought, isEmpty);
+    });
+
+    testWidgets('every visit to the wallet asks Google for unfinished purchases', (tester) async {
+      // Starts on Services, at the default test screen size: the narrow one
+      // above is too tight for the balance row in the square test font.
+      final play = googlePlay();
+      final a = FakeVesmoApi()
+        ..signIn(Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 1240))
+        ..services_ = sampleApps()
+        ..packs_ = playPacks();
+      final c = testContainer(a, play: play);
+      await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
+      await pumpApp(tester, c);
+      await tester.pumpAndSettle();
+      final atStart = play.restores;
+      await tester.tap(find.byIcon(Icons.account_balance_wallet_outlined));
+      await tester.pumpAndSettle();
+      expect(play.restores, greaterThan(atStart));
+      final afterFirst = play.restores;
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.account_balance_wallet_outlined));
+      await tester.pumpAndSettle();
+      expect(play.restores, greaterThan(afterFirst), reason: 'every visit, not only the first');
+    });
   });
 }
