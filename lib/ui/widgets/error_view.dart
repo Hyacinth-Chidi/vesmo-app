@@ -39,10 +39,16 @@ class ErrorView extends ConsumerStatefulWidget {
   ConsumerState<ErrorView> createState() => _ErrorViewState();
 }
 
-class _ErrorViewState extends ConsumerState<ErrorView> {
+/// The offline rules [ErrorView] and [OfflineRetry] share. With no
+/// connection, say so in a toast (unless an automatic retry has just failed,
+/// when the customer already knows), then retry when the connection comes
+/// back, or after [autoRetryAfter].
+mixin _RetriesWhenOnline<W extends ConsumerStatefulWidget> on ConsumerState<W> {
+  Object get error;
+  VoidCallback get onRetry;
   Timer? _timer;
 
-  bool get _offline => widget.error is ApiException && (widget.error as ApiException).code == 'network';
+  bool get _offline => error is ApiException && (error as ApiException).code == 'network';
 
   @override
   void initState() {
@@ -51,12 +57,6 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
       if (_offline) _retry(auto: true);
     });
     _onError();
-  }
-
-  @override
-  void didUpdateWidget(ErrorView old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.error, widget.error)) _onError();
   }
 
   @override
@@ -72,7 +72,7 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
     final at = ref.read(_autoRetryAtProvider);
     if (at != null && ref.read(clockProvider)().difference(at) < _quietFor) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showToast(context, errorText(widget.error), kind: ToastKind.error);
+      if (mounted) showToast(context, errorText(error), kind: ToastKind.error);
     });
   }
 
@@ -80,7 +80,20 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
     if (!mounted) return;
     _timer?.cancel();
     ref.read(_autoRetryAtProvider.notifier).set(auto ? ref.read(clockProvider)() : null);
-    widget.onRetry();
+    onRetry();
+  }
+}
+
+class _ErrorViewState extends ConsumerState<ErrorView> with _RetriesWhenOnline<ErrorView> {
+  @override
+  Object get error => widget.error;
+  @override
+  VoidCallback get onRetry => widget.onRetry;
+
+  @override
+  void didUpdateWidget(ErrorView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.error, widget.error)) _onError();
   }
 
   @override
@@ -103,6 +116,35 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
             ),
     );
   }
+}
+
+/// For a screen that shows its saved copy while it refreshes: a refresh that
+/// failed for want of a connection is told once in a toast, then retried
+/// when the connection comes back or after [autoRetryAfter], as [ErrorView]
+/// does. Other errors are left alone. It draws nothing.
+class OfflineRetry extends ConsumerStatefulWidget {
+  const OfflineRetry({super.key, required this.error, required this.onRetry});
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  ConsumerState<OfflineRetry> createState() => _OfflineRetryState();
+}
+
+class _OfflineRetryState extends ConsumerState<OfflineRetry> with _RetriesWhenOnline<OfflineRetry> {
+  @override
+  Object get error => widget.error;
+  @override
+  VoidCallback get onRetry => widget.onRetry;
+
+  @override
+  void didUpdateWidget(OfflineRetry old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.error, widget.error)) _onError();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// A dark rounded panel, as in the reference design.

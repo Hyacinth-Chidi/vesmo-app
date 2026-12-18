@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
+import 'package:vesmo/ui/widgets/error_view.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -119,4 +120,101 @@ void main() {
     expect(loads(api), before);
     expect(find.text('Something went wrong.'), findsOneWidget);
   });
+
+  group('a screen showing its saved copy', () {
+    Future<StreamController<List<ConnectivityResult>>> open(WidgetTester t, List<Object> failures) async {
+      final net = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(net.close);
+      await pumpWith(t, testContainer(FakeVesmoApi(), connectivity: net.stream), _SavedCopyScreen(failures: failures));
+      await t.pump();
+      return net;
+    }
+
+    testWidgets('offline: one toast, and a reload when the connection comes back', (t) async {
+      final net = await open(t, [ApiException.network()]);
+      expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+      expect(find.text('Saved copy'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing, reason: 'the saved copy stays on screen');
+      await send(t, net, none);
+      await send(t, net, wifi);
+      await t.pump(const Duration(milliseconds: 10));
+      expect(find.text('reloads: 1'), findsOneWidget);
+      expect(find.text('fresh'), findsOneWidget);
+      await t.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('offline: a reload after 10 seconds with no word from the phone', (t) async {
+      await open(t, [ApiException.network()]);
+      await t.pump(const Duration(seconds: 9));
+      expect(find.text('reloads: 0'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      expect(find.text('reloads: 1'), findsOneWidget);
+      expect(find.text('fresh'), findsOneWidget);
+    });
+
+    testWidgets('offline: an automatic retry that fails again stays quiet', (t) async {
+      final net = await open(t, [ApiException.network(), ApiException.network()]);
+      expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+      await letToastGo(t);
+      await send(t, net, none);
+      await send(t, net, wifi);
+      await t.pump(const Duration(milliseconds: 10));
+      await t.pump();
+      expect(find.text('reloads: 1'), findsOneWidget);
+      expect(find.text('stale'), findsOneWidget, reason: 'the retry failed again');
+      expect(find.byKey(const ValueKey('toast')), findsNothing);
+    });
+
+    testWidgets('another error: nothing happens', (t) async {
+      final net = await open(t, [ApiException(500, 'server', 'Something went wrong.')]);
+      expect(find.byKey(const ValueKey('toast')), findsNothing);
+      await send(t, net, none);
+      await send(t, net, wifi);
+      await t.pump(const Duration(seconds: 15));
+      expect(find.text('reloads: 0'), findsOneWidget);
+    });
+  });
+}
+
+/// A screen with a saved copy on show that fails to refresh [failures] times,
+/// as the real screens do: the error clears when a reload starts and comes
+/// back if it fails.
+class _SavedCopyScreen extends StatefulWidget {
+  const _SavedCopyScreen({required this.failures});
+  final List<Object> failures;
+  @override
+  State<_SavedCopyScreen> createState() => _SavedCopyScreenState();
+}
+
+class _SavedCopyScreenState extends State<_SavedCopyScreen> {
+  int reloads = 0;
+  Object? error;
+
+  Object? _next() => widget.failures.isEmpty ? null : widget.failures.removeAt(0);
+
+  @override
+  void initState() {
+    super.initState();
+    error = _next();
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      reloads++;
+      error = null;
+    });
+    await Future<void>.delayed(Duration.zero);
+    if (mounted) setState(() => error = _next());
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(children: [
+          const Text('Saved copy'),
+          Text('reloads: $reloads'),
+          Text(error == null ? 'fresh' : 'stale'),
+          if (error != null) OfflineRetry(error: error!, onRetry: _reload),
+        ]),
+      );
 }
