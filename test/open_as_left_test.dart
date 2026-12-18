@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/state/region.dart';
 import 'package:vesmo/state/snapshots.dart';
 
 import 'fake_api.dart';
@@ -45,12 +46,12 @@ final _t0 = DateTime.utc(2026, 12, 10, 12, 0, 0);
 /// Signed in as Ada on a phone-sized screen, with [saved] numbers on the
 /// phone. Signing in replaces the saved copy, so they go in after it.
 Future<(FakeVesmoApi, ProviderContainer)> _signedIn(WidgetTester t,
-    {List<Order> saved = const [], Stream<List<ConnectivityResult>>? connectivity}) async {
+    {List<Order> saved = const [], Stream<List<ConnectivityResult>>? connectivity, String region = 'NG'}) async {
   t.view.physicalSize = const Size(1236, 2745);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   final api = FakeVesmoApi()..signIn(_ada());
-  final c = testContainer(api, clock: () => _t0, connectivity: connectivity);
+  final c = testContainer(api, clock: () => _t0, connectivity: connectivity, region: MemoryRegionStore(region));
   await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
   if (saved.isNotEmpty) c.read(snapshotsProvider).saveOrders(saved);
   return (api, c);
@@ -69,6 +70,16 @@ Future<void> _openNumber(WidgetTester t, ProviderContainer c) async {
   await pumpApp(t, c, location: '/order/o1');
   await t.pump();
   await t.pump();
+}
+
+/// One 500 V pack at ₦3,000, as the Nigerian list.
+PackList _naira() => PackList(currency: currencyFor('NGN'), packs: [Pack(id: 1, name: 'Starter', credits: 500, badge: '', priceMinor: 300000)]);
+
+LedgerEntry _topUp() => LedgerEntry(id: 1, kind: 'topup', amount: 500, createdAt: _t0);
+
+Future<void> _openWallet(WidgetTester t, ProviderContainer c) async {
+  await pumpApp(t, c, location: '/wallet');
+  await t.pumpAndSettle();
 }
 
 Service _telegram() => Service(slug: 'telegram', name: 'Telegram', fromCredits: 114, inStock: true, countryCount: 21, popular: false);
@@ -279,6 +290,97 @@ void main() {
     await t.pump();
     await t.pump();
     expect(c.read(snapshotsProvider).order('o1'), isNull, reason: 'the next account must not open to it');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('offline, the wallet shows the saved packs and history', (t) async {
+    final (api, c) = await _signedIn(t);
+    await c.read(regionProvider.future);
+    c.read(snapshotsProvider)
+      ..savePacks('NG', _naira())
+      ..saveLedger([_topUp()]);
+    api
+      ..errors['packs'] = _down()
+      ..errors['ledger'] = _down();
+    await _openWallet(t, c);
+    expect(find.byKey(const ValueKey('pack')), findsOneWidget);
+    expect(find.text('₦3,000'), findsOneWidget);
+    expect(find.text('vCredits bought'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing, reason: 'the saved packs stay on screen');
+    expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+    await _letToastGo(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the wallet saves what it loads', (t) async {
+    final (api, c) = await _signedIn(t);
+    await c.read(regionProvider.future);
+    api
+      ..packs_ = _naira().packs
+      ..ledger_ = [_topUp()];
+    await _openWallet(t, c);
+    final saved = c.read(snapshotsProvider);
+    expect(saved.packs('NG')?.packs.map((p) => p.credits).toList(), [500]);
+    expect(saved.ledger?.map((e) => e.id).toList(), [1]);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('packs saved for another country are not shown', (t) async {
+    final (api, c) = await _signedIn(t, region: 'KE');
+    await c.read(regionProvider.future);
+    c.read(snapshotsProvider).savePacks('NG', _naira());
+    api
+      ..errors['packs'] = _down()
+      ..errors['ledger'] = _down();
+    await _openWallet(t, c);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.textContaining('₦'), findsNothing, reason: 'naira prices are not for Kenya');
+    await _letToastGo(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('offline with nothing saved, the wallet says so in a toast', (t) async {
+    final (api, c) = await _signedIn(t);
+    api
+      ..errors['packs'] = _down()
+      ..errors['ledger'] = _down();
+    await _openWallet(t, c);
+    expect(find.byKey(const ValueKey('toast')), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Something went wrong. Please try again.'), findsNothing);
+    await _letToastGo(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('offline, the saved packs show once the country is known', (t) async {
+    // On a phone the country is still being worked out when the Wallet
+    // first opens.
+    final (api, c) = await _signedIn(t);
+    c.read(snapshotsProvider).savePacks('NG', _naira());
+    api
+      ..errors['packs'] = _down()
+      ..errors['ledger'] = _down();
+    await _openWallet(t, c);
+    expect(find.text('₦3,000'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await _letToastGo(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a wallet history that arrives after signing out is not saved', (t) async {
+    final (api, c) = await _signedIn(t);
+    await c.read(regionProvider.future);
+    api
+      ..ledger_ = [_topUp()]
+      ..gates['ledger'] = Completer<void>();
+    await pumpApp(t, c, location: '/wallet');
+    await t.pump();
+    await c.read(sessionProvider.notifier).signOut();
+    api.gates['ledger']!.complete();
+    await t.pumpAndSettle();
+    final saved = c.read(snapshotsProvider);
+    expect(saved.ledger, isNull, reason: 'the next account must not open to it');
+    expect(saved.packs('NG'), isNull);
     await t.pumpWidget(const SizedBox());
   });
 }

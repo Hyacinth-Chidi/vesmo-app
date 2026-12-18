@@ -1,4 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async' show AsyncError;
+
+// Riverpod's AsyncError would quietly take the place of dart:async's, which
+// the ParallelWaitError below holds; hidden, so that catch can match.
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +14,7 @@ import '../../state/play_billing.dart';
 import '../../state/play_purchases.dart';
 import '../../state/providers.dart';
 import '../../state/region.dart';
+import '../../state/snapshots.dart';
 import '../motion/entrance.dart';
 import '../motion/rolling_number.dart';
 import '../art/empty_art.dart';
@@ -59,7 +64,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     _life = AppLifecycleListener(onResume: () {
       if (ref.read(pendingPaymentProvider) != null) _check();
     });
-    if (ref.read(sessionProvider).signedIn) _load();
+    if (ref.read(sessionProvider).signedIn) {
+      _seed(ref.read(regionProvider).value);
+      _load();
+    }
+  }
+
+  /// Starts from the packs and history the phone kept, so they show at once,
+  /// offline too; _load then brings them up to date.
+  void _seed(String? country) {
+    final saved = ref.read(snapshotsProvider);
+    _ledger ??= saved.ledger;
+    if (country != null) _packs ??= saved.packs(country);
   }
 
   @override
@@ -70,14 +86,22 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Future<void> _load() async {
     final api = ref.read(apiProvider);
+    final account = ref.read(sessionProvider).me?.id;
     // A Google Play purchase left unfinished (the app closed, the network
     // dropped) is sent to the server again on every visit.
     ref.read(playPurchasesProvider.notifier).restore().ignore();
     try {
       final country = await ref.read(regionProvider.future);
+      // On a phone the country is often only known now: show its saved packs.
+      if (mounted && _packs == null) setState(() => _seed(country));
       final (packs, ledger) = await (api.packs(country: country), api.ledger()).wait;
       final products = await _playProducts(packs);
-      if (!mounted) return;
+      // An answer for an account that has since signed out (or been replaced)
+      // is dropped: it mustn't show, or be saved, for the next one.
+      if (!mounted || ref.read(sessionProvider).me?.id != account) return;
+      ref.read(snapshotsProvider)
+        ..savePacks(country, packs)
+        ..saveLedger(ledger);
       setState(() {
         _packs = packs;
         _products = products;
@@ -94,17 +118,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   /// Fresh prices: the country changed (pass it: the provider's future can
   /// still hold the old one while listeners run), or the server said they moved.
   Future<void> _reloadPacks([String? newCountry]) async {
+    final account = ref.read(sessionProvider).me?.id;
     try {
       final String country = newCountry ?? await ref.read(regionProvider.future);
       final p = await ref.read(apiProvider).packs(country: country);
       final products = await _playProducts(p);
-      if (mounted) {
-        setState(() {
-          _packs = p;
-          _products = products;
-          _error = null;
-        });
-      }
+      if (!mounted || ref.read(sessionProvider).me?.id != account) return;
+      ref.read(snapshotsProvider).savePacks(country, p);
+      setState(() {
+        _packs = p;
+        _products = products;
+        _error = null;
+      });
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -278,7 +303,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     });
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      body: EntranceGroup(ready: _ledger != null, child: !session.signedIn ? _guest() : _signedIn(session.me?.balance ?? 0)),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: EntranceGroup(ready: _ledger != null, child: !session.signedIn ? _guest() : _signedIn(session.me?.balance ?? 0))),
+        // Showing the saved packs: say once there's no connection, and
+        // refresh when it comes back. Outside the list, which builds only
+        // what is near the screen.
+        if (session.signedIn && _packs != null && _error != null) OfflineRetry(error: _error!, onRetry: _load),
+      ]),
     );
   }
 
