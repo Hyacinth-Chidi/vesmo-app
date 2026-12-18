@@ -8,6 +8,7 @@ import 'package:vesmo/state/onboarding.dart';
 import 'package:vesmo/state/play_billing.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/state/region.dart';
+import 'package:vesmo/state/snapshots.dart';
 import 'package:vesmo/ui/app.dart';
 import 'package:vesmo/ui/router.dart';
 import 'package:vesmo/ui/screens/checkout_sheet.dart';
@@ -39,6 +40,26 @@ class MemoryOnboardingStore implements OnboardingStore {
   Future<void> markSeen() async => value = true;
 }
 
+/// The saved copy of the app's screens, in memory, under Snapshots' own keys.
+class MemorySnapshotStore implements SnapshotStore {
+  MemorySnapshotStore([Map<String, String>? values]) : values = values ?? {};
+  final Map<String, String> values;
+
+  /// The keys written, deletes included, in order.
+  final writes = <String>[];
+  @override
+  Future<Map<String, String>> readAll() async => Map.of(values);
+  @override
+  Future<void> write(String key, String? value) async {
+    writes.add(key);
+    if (value == null) {
+      values.remove(key);
+    } else {
+      values[key] = value;
+    }
+  }
+}
+
 /// The saved "country for prices", in memory.
 class MemoryRegionStore implements RegionStore {
   MemoryRegionStore([this.value]);
@@ -57,10 +78,13 @@ ProviderContainer testContainer(FakeVesmoApi api,
         Stream<List<ConnectivityResult>>? connectivity,
         OnboardingStore? onboarding,
         RegionStore? region,
-        PlayBilling? play}) =>
+        PlayBilling? play,
+        SnapshotStore? snapshots}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
+      // The saved copy of the screens: empty unless a test brings one.
+      snapshotStoreProvider.overrideWithValue(snapshots ?? MemorySnapshotStore()),
       onboardingStoreProvider.overrideWithValue(onboarding ?? MemoryOnboardingStore()),
       // Prices in naira unless a test picks another country; the phone itself reads nothing.
       regionStoreProvider.overrideWithValue(region ?? MemoryRegionStore('NG')),
