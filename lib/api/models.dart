@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 // Data shapes of the Vesmo customer API (backend/internal/httpapi).
+// The toJson of a saved shape writes exactly what its fromJson reads: the app
+// keeps a copy of its screens on the phone (state/snapshots.dart).
 
 DateTime _t(Object? v) => DateTime.parse(v as String);
 DateTime? _tn(Object? v) => v == null ? null : DateTime.parse(v as String);
@@ -33,6 +35,14 @@ class Service {
         countryCount: _in(j['country_count']) ?? 0,
         popular: j['popular'] as bool? ?? false,
       );
+  Map<String, dynamic> toJson() => {
+        'slug': slug,
+        'name': name,
+        'from_credits': fromCredits,
+        'in_stock': inStock,
+        'country_count': countryCount,
+        'popular': popular,
+      };
   final String slug, name;
   final int? fromCredits;
   final bool inStock;
@@ -65,6 +75,7 @@ class Sms {
         code: j['code'] as String? ?? '',
         receivedAt: _t(j['received_at']),
       );
+  Map<String, dynamic> toJson() => {'sender': sender, 'text': text, 'code': code, 'received_at': receivedAt.toIso8601String()};
   final String sender, text, code;
   final DateTime receivedAt;
 }
@@ -87,6 +98,19 @@ class Order {
         canCancel: j['can_cancel'] as bool? ?? false,
         sms: [for (final s in (j['sms'] as List? ?? const [])) Sms.fromJson(s as Map<String, dynamic>)],
       );
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'service': service,
+        'country': country,
+        'credits': credits,
+        'status': status,
+        'phone': phone,
+        'expires_at': expiresAt?.toIso8601String(),
+        'created_at': createdAt.toIso8601String(),
+        'needs_review': needsReview,
+        'can_cancel': canCancel,
+        'sms': [for (final s in sms) s.toJson()],
+      };
   final String id, service, country, status, phone;
   final int credits;
   final DateTime? expiresAt;
@@ -108,6 +132,14 @@ class Me {
         balance: (j['balance'] as num).toInt(),
         supportUnread: (j['support_unread'] as num?)?.toInt() ?? 0,
       );
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'name': name,
+        'email_verified': emailVerified,
+        'balance': balance,
+        'support_unread': supportUnread,
+      };
   final String id, email, name;
   final bool emailVerified;
   final int balance;
@@ -130,6 +162,14 @@ class LedgerEntry {
       paidCurrency: paid?['currency'] as String?,
     );
   }
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind,
+        'amount': amount,
+        'created_at': createdAt.toIso8601String(),
+        'order_id': orderId,
+        if (paidMinor != null) 'paid': {'minor': paidMinor, 'currency': paidCurrency},
+      };
   final int id;
   final String kind;
   final int amount;
@@ -146,6 +186,7 @@ class PackCurrency {
   const PackCurrency({required this.code, required this.symbol, required this.digits});
   factory PackCurrency.fromJson(Map<String, dynamic> j) =>
       PackCurrency(code: j['code'] as String, symbol: j['symbol'] as String, digits: (j['digits'] as num).toInt());
+  Map<String, dynamic> toJson() => {'code': code, 'symbol': symbol, 'digits': digits};
   final String code, symbol;
   final int digits;
 }
@@ -176,6 +217,14 @@ class Pack {
         priceMinor: _in(j['price_minor']),
         playProductId: (j['play'] as Map<String, dynamic>?)?['product_id'] as String?,
       );
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'credits': credits,
+        'badge': badge,
+        'price_minor': priceMinor,
+        if (playProductId != null) 'play': {'product_id': playProductId},
+      };
   final int id;
   final String name;
   final int credits;
@@ -201,6 +250,12 @@ class PackList {
       korapayFeeOnTop: j['korapay_fee_on_top'] as bool? ?? false,
     );
   }
+  Map<String, dynamic> toJson() => {
+        'currency': currency?.toJson(),
+        'packs': [for (final p in packs) p.toJson()],
+        'korapay_in_app': korapayInApp,
+        'korapay_fee_on_top': korapayFeeOnTop,
+      };
   final PackCurrency? currency;
   final List<Pack> packs;
 
