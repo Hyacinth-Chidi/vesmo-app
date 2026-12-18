@@ -6,8 +6,16 @@ import 'ui/app.dart';
 import 'ui/onboarding/onboarding_gate.dart';
 import 'ui/router.dart';
 
-void main() {
-  runApp(const ProviderScope(child: VesmoApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final container = ProviderContainer();
+  final session = container.read(sessionProvider.notifier);
+  // The saved sign-in and the last copy of the screens are read while the
+  // launch screen is still up, so the app opens as it was left (offline too)
+  // without a flash of the signed-out home. Never more than 2 s.
+  await session.restoreSaved().timeout(const Duration(seconds: 2), onTimeout: () {});
+  session.restore().ignore();
+  runApp(UncontrolledProviderScope(container: container, child: const VesmoApp()));
 }
 
 class VesmoApp extends ConsumerStatefulWidget {
@@ -18,12 +26,6 @@ class VesmoApp extends ConsumerStatefulWidget {
 
 class _VesmoAppState extends ConsumerState<VesmoApp> {
   final _router = buildRouter();
-
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() => ref.read(sessionProvider.notifier).restore());
-  }
 
   @override
   Widget build(BuildContext context) {
