@@ -39,8 +39,8 @@ void main() {
   test('Order comes back the same from its saved JSON', () {
     for (final o in [
       Order(
-        id: 'o1', service: 'whatsapp', country: 'england', credits: 302, status: 'ACTIVE', phone: '+447700900461',
-        expiresAt: DateTime.utc(2026, 12, 18, 10, 16, 48), createdAt: DateTime.utc(2026, 12, 18, 10), needsReview: true,
+        id: 'o1', service: 'whatsapp', country: 'england', countryIso: 'GB', credits: 302, status: 'ACTIVE',
+        phone: '+447700900461', expiresAt: DateTime.utc(2026, 12, 18, 10, 16, 48), createdAt: DateTime.utc(2026, 12, 18, 10), needsReview: true,
         canCancel: true, sms: [testSms('482913'), testSms('', text: 'Welcome to WhatsApp')],
       ),
       Order(
@@ -52,6 +52,7 @@ void main() {
       expect(back.id, o.id);
       expect(back.service, o.service);
       expect(back.country, o.country);
+      expect(back.countryIso, o.countryIso);
       expect(back.credits, o.credits);
       expect(back.status, o.status);
       expect(back.phone, o.phone);
@@ -64,6 +65,16 @@ void main() {
         expectSameSms(back.sms[i], o.sms[i]);
       }
     }
+  });
+
+  // Orders saved on the phone before the server sent country codes, and
+  // replies from an older server, have no country_iso: no code, no flag.
+  test('Order without country_iso reads as no code', () {
+    final o = Order.fromJson({
+      'id': 'o9', 'service': 'tiktok', 'country': 'usa', 'credits': 158, 'status': 'COMPLETED', 'phone': '+12025550143',
+      'created_at': '2026-12-10T12:00:00.000', 'sms': const [],
+    });
+    expect(o.countryIso, '');
   });
 
   test('Me comes back the same from its saved JSON', () {

@@ -82,13 +82,15 @@ class Sms {
 
 class Order {
   Order({
-    required this.id, required this.service, required this.country, required this.credits, required this.status,
-    required this.phone, this.expiresAt, required this.createdAt, required this.needsReview, required this.canCancel, required this.sms,
+    required this.id, required this.service, required this.country, this.countryIso = '', required this.credits,
+    required this.status, required this.phone, this.expiresAt, required this.createdAt, required this.needsReview,
+    required this.canCancel, required this.sms,
   });
   factory Order.fromJson(Map<String, dynamic> j) => Order(
         id: j['id'] as String,
         service: j['service'] as String,
         country: j['country'] as String,
+        countryIso: j['country_iso'] as String? ?? '',
         credits: (j['credits'] as num).toInt(),
         status: j['status'] as String,
         phone: j['phone'] as String? ?? '',
@@ -102,6 +104,7 @@ class Order {
         'id': id,
         'service': service,
         'country': country,
+        'country_iso': countryIso,
         'credits': credits,
         'status': status,
         'phone': phone,
@@ -112,6 +115,10 @@ class Order {
         'sms': [for (final s in sms) s.toJson()],
       };
   final String id, service, country, status, phone;
+
+  /// The country's two-letter code from the catalogue (any case), or '' when
+  /// the server didn't send one. Used for the flag on the number's SIM card.
+  final String countryIso;
   final int credits;
   final DateTime? expiresAt;
   final DateTime createdAt;
