@@ -49,3 +49,7 @@ app.*.map.json
 
 # Brainstorm mockups and plan workspaces (local only)
 .superpowers/
+
+# Play Store screen renders (store/export.sh makes them again)
+/store/screens/
+/store/failures/
