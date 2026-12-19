@@ -10,11 +10,16 @@ class Flag extends StatelessWidget {
   final String iso;
   final double size;
 
+  /// Whether [iso] (any case) names a country with a flag image.
+  static bool isKnown(String iso) {
+    final code = iso.trim();
+    return code.length >= 2 && FlagCode.fromCountryCode(code) != null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final code = iso.trim();
-    final known = code.length >= 2 && FlagCode.fromCountryCode(code) != null;
-    if (!known) {
+    if (!isKnown(code)) {
       return Container(
         key: const ValueKey('flag-none'),
         width: size,

@@ -224,6 +224,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
             SimCard(
               phone: o.phone,
               subtitle: '$service in ${prettyName(o.country)}',
+              serviceSlug: o.service,
+              serviceName: service,
+              countryIso: o.countryIso,
               left: o.isActive ? left : null,
               onCopy: o.phone.isEmpty ? null : () => _copy(o.phone, 'Number'),
               bump: _bump,
@@ -279,7 +282,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProv
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             const SizedBox(width: 12),
-            Text('Waiting for the code…', style: ui(16, weight: 500)),
+            Flexible(child: Text('Waiting for the code…', style: ui(16, weight: 500))),
           ],
         ),
         const SizedBox(height: 8),

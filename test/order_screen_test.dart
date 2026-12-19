@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/widgets/flag.dart';
+import 'package:vesmo/ui/widgets/sim_card.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -247,6 +249,72 @@ void main() {
     await tester.pump(); // the frame after the drop ends swaps in the plain code
     expect(find.byKey(const ValueKey('code-digits')), findsNothing);
     expect(find.text('482913'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // The card shows the app's logo at its right end, with the country's flag
+  // as a badge on the logo's top-right corner.
+  Finder onCard(Finder f) => find.descendant(of: find.byType(SimCard), matching: f);
+
+  testWidgets('simCardShowsAppLogoWithFlagBadge', (tester) async {
+    await open(tester, [
+      testOrder(countryIso: 'GB', expiresAt: t0.add(const Duration(minutes: 15))),
+    ]);
+    final logo = onCard(find.byKey(const ValueKey('sim-logo')));
+    final flag = onCard(find.byKey(const ValueKey('flag-gb')));
+    expect(logo, findsOneWidget);
+    expect(flag, findsOneWidget);
+    final card = tester.getRect(find.byType(SimCard));
+    final l = tester.getRect(logo);
+    expect(card.right - l.right, lessThanOrEqualTo(30));
+    final f = tester.getCenter(flag);
+    expect(f.dx, greaterThan(l.center.dx));
+    expect(f.dy, lessThan(l.center.dy));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('simCardFlagAcceptsLowercaseCode', (tester) async {
+    await open(tester, [
+      testOrder(countryIso: 'gb', expiresAt: t0.add(const Duration(minutes: 15))),
+    ]);
+    expect(onCard(find.byKey(const ValueKey('flag-gb'))), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('simCardHasNoFlagWhenCountryUnknown', (tester) async {
+    await open(tester, [
+      testOrder(countryIso: '', expiresAt: t0.add(const Duration(minutes: 15))),
+    ]);
+    expect(onCard(find.byKey(const ValueKey('sim-logo'))), findsOneWidget);
+    expect(onCard(find.byType(Flag)), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('simCardHasNoFlagForCodeWithoutAFlag', (tester) async {
+    await open(tester, [
+      testOrder(countryIso: 'zz', expiresAt: t0.add(const Duration(minutes: 15))),
+    ]);
+    expect(onCard(find.byKey(const ValueKey('sim-logo'))), findsOneWidget);
+    expect(onCard(find.byType(Flag)), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('countdownSitsLeftOfTheLogo', (tester) async {
+    await open(tester, [
+      testOrder(countryIso: 'GB', expiresAt: t0.add(const Duration(minutes: 16, seconds: 48))),
+    ]);
+    final logo = tester.getRect(onCard(find.byKey(const ValueKey('sim-logo'))));
+    final label = tester.getRect(find.text('Time left'));
+    expect(label.right, lessThan(logo.left));
+    expect(label.top, lessThan(logo.bottom));
+    expect(label.bottom, greaterThan(logo.top));
+
+    // On a narrow phone (320 dp) the countdown still clears the chip.
+    tester.view.physicalSize = const Size(960, 2400);
+    await tester.pump();
+    final chip = tester.getRect(onCard(find.byKey(const ValueKey('sim-chip'))));
+    expect(tester.getRect(find.text('16:48')).left, greaterThan(chip.right));
+    expect(tester.getRect(find.text('Time left')).left, greaterThan(chip.right));
     await tester.pumpWidget(const SizedBox());
   });
 }
