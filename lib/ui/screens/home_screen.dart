@@ -123,7 +123,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final me = session.me;
-    final hour = DateTime.now().hour;
+    final hour = ref.read(clockProvider)().hour;
     final greeting = hour < 12 ? 'Good morning,' : (hour < 17 ? 'Good afternoon,' : 'Good evening,');
 
     return Scaffold(

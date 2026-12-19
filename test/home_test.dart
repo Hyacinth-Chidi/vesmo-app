@@ -50,6 +50,21 @@ void main() {
     expect(find.text('1 waiting for a code'), findsOneWidget);
   });
 
+  // The greeting reads the app's clock, like the rest of the app, so it's the
+  // same on every run of a test or a store screenshot.
+  for (final (hour, greeting) in [(9, 'Good morning,'), (14, 'Good afternoon,'), (19, 'Good evening,')]) {
+    testWidgets('the greeting follows the app clock at $hour:03', (tester) async {
+      final api = FakeVesmoApi()
+        ..services_ = catalogue()
+        ..signIn(Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 1240));
+      final c = testContainer(api, clock: () => DateTime(2026, 12, 10, hour, 3));
+      await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
+      await pumpApp(tester, c);
+      await tester.pumpAndSettle();
+      expect(find.text(greeting), findsOneWidget);
+    });
+  }
+
   testWidgets('searchFiltersViaApi', (tester) async {
     final api = FakeVesmoApi()..services_ = catalogue();
     await pumpApp(tester, testContainer(api));
