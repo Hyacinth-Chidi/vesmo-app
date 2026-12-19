@@ -11,8 +11,11 @@ The six phone screenshots and the feature graphic for the Google Play listing.
 | `5-wallet.png` | 1080 × 1920 | Easy top-up |
 | `6-support.png` | 1080 × 1920 | We're here to help |
 | `feature-graphic.png` | 1024 × 500 | Receive SMS codes online |
+| `play-icon-512.png` | 512 × 512 | The app icon for the listing (Play rounds its corners) |
 
-All are 24-bit PNGs without transparency, as Play requires. Upload them in Play Console under Grow users → Store presence → Main store listing: the screenshots under "Phone screenshots" in this order, and the feature graphic under "Feature graphic".
+All are 24-bit PNGs without transparency, as Play requires. Upload them in Play Console under Grow users → Store presence → Main store listing: the screenshots under "Phone screenshots" in this order, the feature graphic under "Feature graphic", and the icon under "App icon".
+
+The icon isn't made by `export.sh`: it's the same SIM card as the launcher icon (`assets/branding/`), drawn on black at 84% scale.
 
 ## How they're made
 
