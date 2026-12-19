@@ -47,6 +47,7 @@ Visitors can browse prices without an account. Buying needs one.
 | `lib/ui/art/` | Silver art: floating SIM card, brand tiles, flag coins, coins flowing into the balance |
 | `lib/ui/onboarding/` | Three pages shown once, on the first launch while signed out |
 | `lib/format.dart`, `lib/names.dart` | Formatting credits, money, countdowns and dates; app display names |
+| `store/` | Play Store screenshots and feature graphic. `screens_test.dart` draws the real screens with demo data; `bash store/export.sh` lays them out and saves them to `store/out/`. Not part of `flutter test`. |
 
 ## Startup
 

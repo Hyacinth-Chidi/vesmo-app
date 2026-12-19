@@ -89,6 +89,7 @@ gives a test account credits. Without a 5SIM key buying a number answers
 | `lib/ui/art/` | style A art: floating SIM card, brand tiles, flag coins, coins flowing into the balance coin |
 | `lib/ui/onboarding/` | the three onboarding pages and the gate that shows them once |
 | `lib/format.dart`, `lib/names.dart` | credits, money, countdowns, dates, phone numbers, display names |
+| `store/` | Play Store screenshots and feature graphic, drawn from the real screens; `bash store/export.sh` makes them again (see `store/README.md`) |
 
 ## Motion and onboarding
 
