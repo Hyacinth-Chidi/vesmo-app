@@ -31,12 +31,8 @@ class PayWithSheet extends StatelessWidget {
           const SizedBox(height: 10),
           _Method(
             key: const ValueKey('pay-google-play'),
-            mark: SvgPicture.asset(
-              'assets/brands/googleplay.svg',
-              width: 18,
-              height: 18,
-              colorFilter: const ColorFilter.mode(VesmoColors.simInk, BlendMode.srcIn),
-            ),
+            // Google Play's own four colours, as Google draws it.
+            mark: SvgPicture.asset('assets/brands/googleplay.svg', width: 18, height: 18),
             name: 'Google Play',
             detail: 'Saved cards and Google Play balance',
             price: playPrice,

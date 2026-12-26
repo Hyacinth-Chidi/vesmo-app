@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
@@ -280,6 +283,19 @@ void main() {
       expect(play.bought, [('pack_1', 'u1')]);
       expect(a.calls.where((c) => c.startsWith('startKorapay')), isEmpty);
       expect(opened.urls, isEmpty);
+    });
+
+    testWidgets('the Google Play mark keeps its own colours', (tester) async {
+      await openWallet(tester, play: googlePlay(), setup: (a) => a.packs_ = playPacks());
+      await tester.tap(buyButton('500'));
+      await tester.pumpAndSettle();
+      final mark = tester.widget<SvgPicture>(
+          find.descendant(of: find.byKey(const ValueKey('pay-google-play')), matching: find.byType(SvgPicture)));
+      expect(mark.colorFilter, isNull);
+      final svg = File('assets/brands/googleplay.svg').readAsStringSync().toLowerCase();
+      for (final c in ['#ea4335', '#fbbc04', '#4285f4', '#34a853']) {
+        expect(svg, contains(c), reason: c);
+      }
     });
 
     testWidgets('choosing Korapay in the sheet opens the Korapay checkout', (tester) async {
